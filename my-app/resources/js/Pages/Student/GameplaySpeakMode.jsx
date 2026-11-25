@@ -14,7 +14,7 @@ import { useDeepgramRecognition } from "@/hooks/Student/useDeepgramRecognition";
 import ArcadeBackground from "@/Components/Shared/ArcadeBackground";
 import { useMicrophonePermission } from "@/hooks/Student/useMicrophonePermission";
 import { pauseBackgroundMusic, setMicLive } from "@/utils/sounds";
-import { probe as probeConnection, markUnreachable } from "@/utils/connection";
+import { probe as probeConnection, markUnreachable, isReachable } from "@/utils/connection";
 import { normalizeText } from "@/lib/speechUtils";
 
 // ponytail: SQ mechanics ONLY — score/timer/streak/mic-basics/pronounced/
@@ -247,11 +247,14 @@ export default function GameplaySpeakMode({ module, tutorialComplete = true, tut
         setGameState("PAUSED");
     }, [gameState, setGameState]);
 
-    const handleResume = useCallback(() => {
-        setShowExitConfirm(false);
-        setIsPaused(false);
-        setGameState("COUNTDOWN");
-    }, [setGameState]);
+    // ponytail: reuse PAUSED for a dead link. Every ACTIVE gate (60s timer,
+    // ASR isActive, verdict timers) stops there, so no second clock is needed.
+    useEffect(() => {
+        if (gameState === "ACTIVE" && !online) {
+            setIsPaused(true);
+            setGameState("PAUSED");
+        }
+    }, [gameState, online, setGameState]);
 
     const handleExitRequest = useCallback(() => setShowExitConfirm(true), []);
     const handleExitCancel = useCallback(() => setShowExitConfirm(false), []);
@@ -267,7 +270,7 @@ export default function GameplaySpeakMode({ module, tutorialComplete = true, tut
         router.visit("/student/dashboard");
     }, [clearResume]);
 
-    const { reconnecting } = useDeepgramRecognition({
+    const { reconnecting, socketReady } = useDeepgramRecognition({
         isActive: gameState === "ACTIVE",
         preload: gameState === "COUNTDOWN" || gameState === "ACTIVE" || isPaused,
         muted: isPaused || sentenceBreak,
@@ -301,6 +304,15 @@ export default function GameplaySpeakMode({ module, tutorialComplete = true, tut
         },
         matchMode: "sentence",
     });
+    // ponytail: never restart the clock before the link AND the speech socket
+    // are back — otherwise the 5s watchdog fires into a dead pipe. Declared
+    // after the hook so `socketReady` is a real dep, not a TDZ crash.
+    const handleResume = useCallback(() => {
+        if (!isReachable() || !socketReady) return;
+        setShowExitConfirm(false);
+        setIsPaused(false);
+        setGameState("COUNTDOWN");
+    }, [setGameState, socketReady]);
 
     const avatarUrl = auth?.user?.student?.avatar;
     const bodyUrl = avatarUrl?.replace("/head.png", "/body.png");

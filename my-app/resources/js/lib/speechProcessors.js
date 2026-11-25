@@ -1,4 +1,5 @@
 import { isWordMatch, normalizeText } from "@/lib/speechUtils";
+import { isReachable } from "@/utils/connection";
 
 // ponytail: Deepgram message router extracted from useDeepgramRecognition's
 // conn.on("message") — pure event -> processor dispatch, unit-testable without
@@ -200,12 +201,12 @@ export function armSentenceTimeout(stateRefs, timerRefs, propsRef) {
             // dropped connection from silently marking one word Wrong, bumping
             // the index, and losing the training POST (no speech arrives
             // offline, so no `mastered` write can be lost either).
-            // === false, not !: navigator.onLine is undefined under Node/SSR, and
-            // a truthiness test there would silence the watchdog permanently —
-            // fail-open, suppress only on positive evidence of offline.
+            // The store, not navigator.onLine: a WiFi link with no uplink reads
+            // "online" and used to mark the child Wrong into a dead pipe.
+            // isReachable() defaults true under Node/SSR (fail-open).
             // The speech-verdict path above stays connectivity-free on purpose —
             // an offline early-return there would mark EVERY child Wrong.
-            if (navigator.onLine === false) {
+            if (!isReachable()) {
                 timerRefs.current.sentence = null;
                 return;
             }
@@ -243,9 +244,9 @@ export function armWordTimeout(
         ) {
             // ponytail: same rationale as armSentenceTimeout — this reports
             // silence, not a wrong word. Checked at FIRE time (not arm time)
-            // because the link can drop between arming and firing. `=== false`
-            // so an undefined navigator.onLine (Node/SSR) fails open.
-            if (navigator.onLine === false) return;
+            // because the link can drop between arming and firing. The store
+            // is the SOT (isReachable fails open under Node/SSR).
+            if (!isReachable()) return;
             stateRefs.current.mispronouncedInWord = true;
             // ponytail: watchdog = SILENCE (5s no speech). Mark silent so the
             // coach bubble says "No speaking" instead of "NICE TRY!".

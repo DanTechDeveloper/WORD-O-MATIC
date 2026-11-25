@@ -11,13 +11,14 @@ class BadgesSeeder extends Seeder
     {
         // ponytail: thresholds are >= ; action badges have null threshold (checked via BadgeService::$actionBadges, not meetsThreshold)
         // ponytail: mode is word | paragraph | shared — Badges.jsx sections group by it, never by slug convention.
-        Badges::whereIn('slug', ['story-finisher', 'word-blast-finisher'])->delete();
+        Badges::whereIn('slug', ['story-finisher'])->delete();
         $badges = [
             ['name' => 'First Steps', 'slug' => 'first-steps', 'description' => 'Great start! You have accumulated your first 5 total points.', 'metric' => 'total_points', 'mode' => 'shared', 'threshold_score' => 5, 'icon' => 'eco'],
             ['name' => 'Word Master', 'slug' => 'word-master', 'description' => 'Recognized for mastering words across modules by earning 50 total points.', 'metric' => 'total_points', 'mode' => 'shared', 'threshold_score' => 50, 'icon' => 'emoji_events'],
             ['name' => 'Halfway Hero', 'slug' => 'halfway-hero', 'description' => 'Halfway there! Completed 5 Word Blast levels.', 'metric' => 'word_completion', 'mode' => 'word', 'threshold_score' => 50, 'icon' => 'flag'],
             ['name' => 'Story Explorer', 'slug' => 'story-explorer', 'description' => 'Exploring stories! Completed 5 Story Quest levels.', 'metric' => 'paragraph_completion', 'mode' => 'paragraph', 'threshold_score' => 50, 'icon' => 'explore'],
             ['name' => 'Story Master', 'slug' => 'story-master', 'description' => 'Finished every Story Quest level. A true story master!', 'metric' => 'paragraph_completion', 'mode' => 'paragraph', 'threshold_score' => 100, 'icon' => 'auto_stories'],
+            ['name' => 'Word Blast Finisher', 'slug' => 'word-blast-finisher', 'description' => 'All word modules done.', 'metric' => 'word_completion', 'mode' => 'word', 'threshold_score' => 100, 'icon' => 'sports_esports'],
             ['name' => 'Sentence Star', 'slug' => 'sentence-star', 'description' => 'Brilliant! Got 5 correct in a single sentence.', 'metric' => 'best_sentence', 'mode' => 'paragraph', 'threshold_score' => 5, 'icon' => 'star'],
             ['name' => 'On Fire', 'slug' => 'on-fire', 'description' => 'Nice! Got 3 correct in a row.', 'metric' => 'streak', 'mode' => 'word', 'threshold_score' => 3, 'icon' => 'local_fire_department'],
             ['name' => 'Blazing Streak', 'slug' => 'blazing-streak', 'description' => 'On a roll! Got 5 correct in a row.', 'metric' => 'streak', 'mode' => 'word', 'threshold_score' => 5, 'icon' => 'whatshot'],

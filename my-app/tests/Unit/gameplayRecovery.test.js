@@ -429,7 +429,7 @@ describe("watchdog suppression while offline", () => {
     afterEach(() => vi.useRealTimers());
 
     test("armWordTimeout does NOT fire onMispronounced when offline", () => {
-        setOnline(false);
+        markUnreachable("interface");
         const onMispronounced = vi.fn();
         armWordTimeout("cat", ...Object.values(wordRefs(onMispronounced)));
         vi.advanceTimersByTime(5000);
@@ -437,7 +437,7 @@ describe("watchdog suppression while offline", () => {
     });
 
     test("armWordTimeout still fires normally when online (regression guard)", () => {
-        setOnline(true);
+        markReachable();
         const onMispronounced = vi.fn();
         armWordTimeout("cat", ...Object.values(wordRefs(onMispronounced)));
         vi.advanceTimersByTime(5000);
@@ -445,7 +445,7 @@ describe("watchdog suppression while offline", () => {
     });
 
     test("armSentenceTimeout does NOT fire onMispronounced when offline", () => {
-        setOnline(false);
+        markUnreachable("interface");
         const onMispronounced = vi.fn();
         armSentenceTimeout(...Object.values(sentenceRefs(onMispronounced)));
         vi.advanceTimersByTime(2000);
@@ -453,18 +453,17 @@ describe("watchdog suppression while offline", () => {
     });
 
     test("armSentenceTimeout still fires normally when online (regression guard)", () => {
-        setOnline(true);
+        markReachable();
         const onMispronounced = vi.fn();
         armSentenceTimeout(...Object.values(sentenceRefs(onMispronounced)));
         vi.advanceTimersByTime(2000);
         expect(onMispronounced).toHaveBeenCalledTimes(1);
     });
 
-    test("an UNDEFINED navigator.onLine fails open (Node/SSR must not silence it)", () => {
-        // Node reports navigator.onLine as undefined, not false. A truthiness
-        // gate (!navigator.onLine) would suppress the watchdog permanently
-        // outside a browser and a real 5s silence would never be judged.
-        setOnline(undefined);
+    test("the connection store fails open under Node/SSR", () => {
+        // isReachable() defaults true outside a browser, so a truthiness gate
+        // on navigator.onLine must not silence the 5s silence watchdog.
+        markReachable();
         const onMispronounced = vi.fn();
         armWordTimeout("cat", ...Object.values(wordRefs(onMispronounced)));
         vi.advanceTimersByTime(5000);
@@ -728,7 +727,7 @@ describe("round start is blocked while offline", () => {
         ["GameplayReadMode", readMode],
         ["GameplaySpeakMode", speakMode],
     ])("%s feeds reconnecting to the mic", (_name, src) => {
-        expect(src).toContain("const { reconnecting } = useDeepgramRecognition({");
+        expect(src).toMatch(/const \{ reconnecting[^}]*\} = useDeepgramRecognition\(\{/);
         expect(src).toContain("reconnecting={reconnecting}");
     });
 

@@ -49,6 +49,9 @@ export default function GameResults({
     const newBadges = badgeProgress?.filter((b) => newBadgeSlugs.includes(b.slug)) ?? [];
     const [badgeFlowDone, setBadgeFlowDone] = useState(false);
 
+    const isHomeOnly = !!deadlineHit || (isGlobalClosed && !isPracticeMode);
+    const showNextLevel = !isMaxLevel && !!nextModuleLevel;
+
     // ponytail: the next badge must be claimable from the mode just played —
     // badges.mode (word | paragraph | shared) is the seed SOT, so a Word Blast
     // round never points at Story Explorer and vice versa. `shared` stays
@@ -77,7 +80,7 @@ export default function GameResults({
             </Head>
             <div className="relative h-screen flex flex-col items-center justify-center px-4 xs:px-5 sm:px-6 py-8 sm:py-12">
 
-                <div className="w-full max-w-[92vw] sm:max-w-lg mx-auto flex flex-col gap-6 sm:gap-8 animate-fade-in px-1 sm:px-0">
+                <div className="w-full max-w-[92vw] sm:max-w-lg lg:max-w-xl mx-auto flex flex-col gap-6 sm:gap-8 animate-fade-in px-1 sm:px-0">
                     <div className="text-center px-2 sm:px-0 max-w-[98vw] sm:max-w-[64ch] mx-auto overflow-visible">
                         <h1 className="font-black text-primary uppercase leading-none tracking-tight whitespace-nowrap overflow-visible text-[clamp(1rem,5.2vw,2.8rem)] xs:text-[clamp(1.1rem,5vw,3rem)] sm:text-[clamp(1.5rem,4.5vw,3.5rem)] md:text-[clamp(2rem,4vw,4rem)]">
                             {deadlineHit ? "TIME'S UP!" : headline}
@@ -88,12 +91,12 @@ export default function GameResults({
                     </div>
 
                     {deadlineHit && (
-                        <DeadlineBanner message="Time's up! The Game ended after the Challenge — so no points, no badges, and no leaderboard this time. You still played great!" />
+                        <DeadlineBanner message="Great game! Points and badges won't count this time. You still played great!" />
                     )}
                     {isPracticeMode && (
                         <div className="mb-6 p-4 bg-sky-500/10 border border-sky-500 rounded-xl flex items-start gap-3">
                             <span className="material-symbols-outlined text-sky-600" style={{ fontVariationSettings: "'FILL' 1" }}>school</span>
-                            <p className="text-sky-700 font-semibold">Practice mode — scores won’t save while reports are closed. Keep playing!</p>
+                            <p className="text-sky-700 font-semibold">Practice time! You can still play. Points and badges won’t count now. Keep having fun!</p>
                         </div>
                     )}
 
@@ -143,7 +146,7 @@ export default function GameResults({
                     )}
 
                     {/* ponytail: practice unlocks the next level (status-only write), so Again/Next work like the scored flow; historic deadlineHit rounds stay Home-only */}
-                    {deadlineHit || (isGlobalClosed && !isPracticeMode) ? (
+                    {isHomeOnly ? (
                         <div className="flex gap-4">
                             <Link
                                 href="/student/dashboard"
@@ -156,10 +159,38 @@ export default function GameResults({
                             </Link>
                         </div>
                     ) : (
-                        <div className="flex flex-col xs:flex-row gap-3 sm:gap-4">
+                        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+                            {showNextLevel ? (
+                                <Link
+                                    href={`/student/gameplay${session.module_type === "word" ? "Read" : "Speak"}Mode/${nextModuleLevel}`}
+                                    data-sfx="major"
+                                    className="flex-1 bg-primary text-on-primary font-bold py-4 sm:py-5 rounded-2xl border border-surface-variant/20 text-sm sm:text-base uppercase tracking-wider active:scale-[0.97] transition-all hover:brightness-110 text-center flex items-center justify-center"
+                                >
+                                    <span className="material-symbols-outlined mr-2">
+                                        arrow_forward
+                                    </span>
+                                    Next Level
+                                </Link>
+                            ) : (
+                                <Link
+                                    href={`/student/${session.module_type === "word" ? "readModeLevels" : "speakModeLevels"}`}
+                                    data-sfx="major"
+                                    className="flex-1 bg-primary text-on-primary font-bold py-4 sm:py-5 rounded-2xl border border-surface-variant/20 text-sm sm:text-base uppercase tracking-wider active:scale-[0.97] transition-all hover:brightness-110 text-center flex items-center justify-center"
+                                >
+                                    <span
+                                        className="material-symbols-outlined mr-2"
+                                        style={{
+                                            fontVariationSettings:
+                                                "'FILL' 1",
+                                        }}
+                                    >
+                                        menu_book
+                                    </span>
+                                    Levels
+                                </Link>
+                            )}
                             <Link
                                 href={`/student/gameplay${session.module_type === "word" ? "Read" : "Speak"}Mode/${moduleLevel}`}
-                                data-sfx="major"
                                 className="flex-1 bg-surface-container-high text-on-surface font-bold py-4 sm:py-5 rounded-2xl border border-surface-variant/20 text-sm sm:text-base uppercase tracking-wider active:scale-[0.97] transition-all hover:bg-surface-container-highest text-center flex items-center justify-center"
                             >
                                 <span className="material-symbols-outlined mr-2">
@@ -167,44 +198,15 @@ export default function GameResults({
                                 </span>
                                 Again
                             </Link>
-                            {!isMaxLevel &&
-                                (nextModuleLevel ? (
-                                    <Link
-                                        href={`/student/gameplay${session.module_type === "word" ? "Read" : "Speak"}Mode/${nextModuleLevel}`}
-                                        data-sfx="major"
-                                        className="flex-1 bg-primary text-on-primary font-bold py-4 sm:py-5 rounded-2xl border border-surface-variant/20 text-sm sm:text-base uppercase tracking-wider active:scale-[0.97] transition-all hover:brightness-110 text-center flex items-center justify-center"
-                                    >
-                                        <span className="material-symbols-outlined mr-2">
-                                            arrow_forward
-                                        </span>
-                                        Next Level
-                                    </Link>
-                                ) : (
-                                    <Link
-                                        href="/student/readModeLevels"
-                                        className="flex-1 bg-surface-container-high text-on-surface font-bold py-4 sm:py-5 rounded-2xl border border-surface-variant/20 text-sm sm:text-base uppercase tracking-wider active:scale-[0.97] transition-all hover:bg-surface-container-highest text-center flex items-center justify-center"
-                                    >
-                                        <span
-                                            className="material-symbols-outlined mr-2"
-                                            style={{
-                                                fontVariationSettings:
-                                                    "'FILL' 1",
-                                            }}
-                                        >
-                                            menu_book
-                                        </span>
-                                        Levels
-                                    </Link>
-                                ))}
                             <Link
                                 href="/student/dashboard"
-                                className="flex-1 bg-surface-container-high text-on-surface font-bold py-4 sm:py-5 rounded-2xl border border-surface-variant/20 text-sm sm:text-base uppercase tracking-wider active:scale-[0.97] transition-all hover:bg-surface-container-highest text-center flex items-center justify-center"
+                                className="flex-1 bg-transparent text-on-surface-variant font-bold py-4 sm:py-5 rounded-2xl border border-transparent text-sm sm:text-base uppercase tracking-wider active:scale-[0.97] transition-all hover:bg-surface-container-high/40 hover:text-on-surface text-center flex items-center justify-center"
                             >
                                 <span className="material-symbols-outlined mr-2">
                                     home
                                 </span>
                                 Home
-                            </Link> 
+                            </Link>
                         </div>
                     )}
                 </div>

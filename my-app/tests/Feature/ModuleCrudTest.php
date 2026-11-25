@@ -11,6 +11,7 @@ use App\Models\StudentWordProgress;
 use App\Models\User;
 use App\Models\WordModule;
 use Database\Seeders\CurriculumSeeder;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -778,9 +779,10 @@ class ModuleCrudTest extends TestCase
 
     // The seeder must still produce a complete, well-formed curriculum — the
     // non-destructive write must not skip or reorder anything.
-    public function test_curriculum_seeder_produces_full_curriculum_and_stays_idempotent(): void
+    public function test_seeders_produce_full_curriculum_and_stay_idempotent(): void
     {
         $this->seed(CurriculumSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(11, WordModule::count(), '10 levels + tutorial');
         $this->assertSame(11, ParagraphModule::count(), '10 levels + tutorial');

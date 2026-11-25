@@ -137,4 +137,24 @@ class AuthTest extends TestCase
 
         $response->assertRedirect('/');
     }
+
+    public function test_logged_in_users_always_land_on_their_dashboard(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+
+        $this->actingAs($teacher)->get('/')->assertRedirect(route('teacher.dashboard'));
+        $this->actingAs($teacher)->get('/teacher/login')->assertRedirect(route('teacher.dashboard'));
+
+        $student = User::factory()->create(['role' => 'student']);
+        StudentProfile::factory()->for($student)->create([
+            'avatar' => '/images/avatars/juan/head.png',
+        ]);
+
+        $this->actingAs($student)->get('/')->assertRedirect(route('student.dashboard'));
+    }
+
+    public function test_session_lifetime_is_effectively_until_logout(): void
+    {
+        $this->assertGreaterThanOrEqual(525600, (int) config('session.lifetime'));
+    }
 }

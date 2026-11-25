@@ -136,6 +136,9 @@ export function useDeepgramRecognition({
     // claiming a link that is not up. Only ever true while isActive, so the
     // normal COUNTDOWN preconnect never flashes it.
     const [reconnecting, setReconnecting] = useState(false);
+    // ponytail: the one fact the pages need before they may resume a round —
+    // `online` says the server answered, not that the speech socket is open.
+    const [socketReady, setSocketReady] = useState(false);
     const streamRef = useRef(null);
     const audioCtxRef = useRef(null);
     const sourceNodeRef = useRef(null);
@@ -195,6 +198,7 @@ export function useDeepgramRecognition({
             }
             connRef.current = null;
         }
+        setSocketReady(false);
         stateRefs.current.isListening = false;
     };
 
@@ -223,6 +227,7 @@ export function useDeepgramRecognition({
         if (!stateRefs.current.isMounted) return;
         if (timeoutRefs.current.tokenRetries >= 3) {
             timeoutRefs.current.tokenRetries = 0;
+            setSocketReady(false);
             propsRef.current.onRecognitionError?.("token_failed");
             return;
         }
@@ -367,6 +372,7 @@ export function useDeepgramRecognition({
                     conn.close();
                     return;
                 }
+                setSocketReady(true);
                 permissionDeniedRef.current = false;
                 timeoutRefs.current.openAt = Date.now();
                 // ponytail: fresh open re-arms grace — mount/targetWord grace
@@ -592,6 +598,7 @@ export function useDeepgramRecognition({
             conn.on("close", () => {
                 if (connRef.current !== conn) return;
                 connRef.current = null;
+                setSocketReady(false);
                 teardownAudio();
                 if (!stateRefs.current.isMounted || !propsRef.current.isActive)
                     return;
@@ -661,6 +668,7 @@ export function useDeepgramRecognition({
     useEffect(() => {
         const onBackOnline = () => {
             clearTimeout(timerRefs.current.restart);
+            setSocketReady(false);
             // ponytail: the link went down and came back, so ANY socket still
             // in connRef is presumed dead. The browser does not fire `close` on
             // a half-open WebSocket until TCP times out (~minutes), so connRef
@@ -783,5 +791,5 @@ export function useDeepgramRecognition({
     // ponytail: display-only. The gameplay pages own isListening (they derive it
     // from gameState), so this is the single extra fact the mic needs — that a
     // live round is waiting on a socket.
-    return { reconnecting };
+    return { reconnecting, socketReady };
 }

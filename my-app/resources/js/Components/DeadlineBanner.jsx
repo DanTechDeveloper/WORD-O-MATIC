@@ -1,5 +1,5 @@
 import { usePage } from "@inertiajs/react";
-import { getDeadlineInfo, formatDeadlineDate } from "@/hooks/Student/useDeadlineStatus";
+import { getDeadlineInfo } from "@/hooks/Student/useDeadlineStatus";
 
 export default function DeadlineBanner({ message, deadline: deadlineProp }) {
     const pageDeadline = usePage().props.auth?.deadline ?? deadlineProp ?? null;
@@ -19,20 +19,17 @@ export default function DeadlineBanner({ message, deadline: deadlineProp }) {
     if (info.phase === "none" || !info.deadlineDate) return null;
 
     if (info.phase === "closed") {
-        const formatted = formatDeadlineDate(info.deadlineDate);
         return (
             <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500 rounded-xl flex items-start gap-3">
                 <span className="material-symbols-outlined text-amber-600" style={{ fontVariationSettings: "'FILL' 1" }}>
                     school
                 </span>
                 <p className="text-amber-600 font-semibold">
-                    Practice mode. you can still play until {formatted}, but scores won’t save while reports are closed.
+                    Practice time! You can still play. Points and badges won’t count now. Keep having fun!
                 </p>
             </div>
         );
     }
-
-    const formatted = formatDeadlineDate(info.deadlineDate);
 
     if (info.phase === "approaching") {
         const timeLeft = info.hoursLeft < 24 ? `${info.hoursLeft} hour${info.hoursLeft !== 1 ? "s" : ""}` : `${info.daysLeft} day${info.daysLeft !== 1 ? "s" : ""}`;
@@ -42,7 +39,7 @@ export default function DeadlineBanner({ message, deadline: deadlineProp }) {
                     warning
                 </span>
                 <p className="text-amber-600 font-semibold">
-                    Deadline approaching! Only {timeLeft} left until {formatted}. play now to beat the deadline!
+                    Almost there! Only {timeLeft} left. Keep playing — your points still count!
                 </p>
             </div>
         );
@@ -56,7 +53,7 @@ export default function DeadlineBanner({ message, deadline: deadlineProp }) {
                 calendar_month
             </span>
             <p className="text-sky-700 font-semibold">
-                Heads up! Deadline is {formatted}. {days} left. Play now. Your points count until then!
+                The game is on! You have {days} days left. Keep playing! Your points count!
             </p>
         </div>
     );

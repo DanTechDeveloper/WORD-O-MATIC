@@ -62,6 +62,7 @@ badges earned while a student was logged out still count. Props passed from `Tea
 | Halfway Hero | `halfway-hero` | word | Completion | `word_completion` | 50 | Complete 50% of Word Blast |
 | Story Explorer | `story-explorer` | paragraph | Completion | `paragraph_completion` | 50 | Complete 50% of Story Quest |
 | Story Master | `story-master` | paragraph | Completion | `paragraph_completion` | 100 | Complete 100% of Story Quest |
+| Word Blast Finisher | `word-blast-finisher` | word | Completion | `word_completion` | 100 | Complete 100% of Word Blast |
 | Sentence Star | `sentence-star` | paragraph | Sentence | `best_sentence` | 5 | Get 5 correct in a single sentence |
 | On Fire | `on-fire` | word | Streak | `streak` | 3 | Get 3 correct in a row (Word Blast sessions only) |
 | Blazing Streak | `blazing-streak` | word | Streak | `streak` | 5 | Get 5 correct in a row (Word Blast sessions only) |

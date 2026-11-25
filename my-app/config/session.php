@@ -32,7 +32,8 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // shortcut: browsers cap cookies sooner and stale sessions aren't swept; use remember-me if that matters.
+    'lifetime' => (int) env('SESSION_LIFETIME', 5256000),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
