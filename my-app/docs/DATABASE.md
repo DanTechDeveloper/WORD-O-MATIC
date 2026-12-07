@@ -10,14 +10,15 @@ All migrations in `database/migrations/`. No raw SQL. All foreign keys on `user_
 
 | Table | Key Fields | Notes |
 |---|---|---|
-| `users` | `id, student_id, name, email, password, pin, role` | role = teacher/student. PIN is bcrypt-only (`pin`, unique per student, `pin_plain` dropped 2026-08-10) and reset-only — never readable back |
+| `users` | `id, student_id, name, email, password, pin, role` | role = teacher/student. `email` nullable; unique index pending via `2026_12_07_220433_add_unique_index_to_users_email.php` (migration exists, not applied by this change). `username` dropped (`2026_12_07_000003`). PIN is bcrypt-only (`pin`, unique per student, `pin_plain` dropped 2026-08-10) and reset-only — never readable back |
+| `password_reset_tokens` | `email (PK), token, created_at` | Laravel teacher password-reset tokens (`2026_12_07_000002`) |
 | `sessions` | Laravel session storage | |
 
 ### Student Data
 
 | Table | Key Fields | Notes |
 |---|---|---|
-| `students` | `user_id, points, read_progress, avatar, speak_progress, status, wordBlastAcc, storyQuestAcc, read_level, speak_level, section, gender, parent_email, tutorial_completed_at, report_sent_at` | Denormalized stats, best-score-only updates. `status` (values `notStarted`/`in_progress`/`support`/`atRisk`/`onTrack`) is a stored **read-SOT**, written only by `ProgressService::recalculateStatus()` via `classify()` — read paths never re-derive it. `report_sent_at` set when parent report email is queued. Cascade on `user_id`. (`words_smashed` dropped 2026-06-29). **Indexes** `students_status_section_index (status,section)` + `students_points_index (points)` added `06b648f` for `Teacher students` filter/sort (`sfo` 70ms). |
+| `students` | `user_id, teacher_id, points, read_progress, avatar, speak_progress, status, wordBlastAcc, storyQuestAcc, read_level, speak_level, section, gender, parent_email, tutorial_completed_at, report_sent_at` | Denormalized stats, best-score-only updates. `teacher_id` FK users (nullable, indexed) scopes ownership (`2026_12_07_000001`). `status` (values `notStarted`/`in_progress`/`support`/`atRisk`/`onTrack`) is a stored **read-SOT**, written only by `ProgressService::recalculateStatus()` via `classify()` — read paths never re-derive it. `report_sent_at` set when parent report email is queued. Cascade on `user_id`. (`words_smashed` dropped 2026-06-29). **Indexes** `students_status_section_index (status,section)` + `students_points_index (points)` added `06b648f` for `Teacher students` filter/sort (`sfo` 70ms). |
 | `student_word_progress` | `user_id, word_module_id, status, words_smashed, accuracy` | Overwritten on best score. Cascade. |
 | `student_paragraph_progress` | `user_id, paragraph_module_id, status, words_smashed, accuracy` | Overwritten on best score. Cascade. |
 | `student_word_mastery` | `user_id, word_id, status` | Per-word mastery toggle. Word Blast stays word-based (10 unique words/level, no dedup). Cascade. |
@@ -28,9 +29,9 @@ All migrations in `database/migrations/`. No raw SQL. All foreign keys on `user_
 
 | Table | Key Fields | Notes |
 |---|---|---|
-| `word_modules` | `id, level, title, is_tutorial` | 11 modules (10 real + 1 tutorial), sequential. (`total_points`/`paragraph_modules.total_score` dropped 2026-06-28) |
+| `word_modules` | `id, teacher_id, level, title, is_tutorial` | Per-teacher curriculum (`teacher_id` FK users, nullable; unique `(teacher_id,level)`, `2026_12_07_000001`). 11 modules (10 real + 1 tutorial). (`total_points`/`paragraph_modules.total_score` dropped 2026-06-28) |
 | `words` | `id, word_module_id, word, position` | 10 words per module (5 for tutorial). `position` for teacher ordering, gameplay uses `inRandomOrder()`. (`points` dropped 2026-07-09) |
-| `paragraph_modules` | `id, level, title, content, is_tutorial` | 11 modules (10 real + 1 tutorial), sequential. `content` is 2 short sentences ×3-5w (61 total words, was paragraph prose) — split by `sentencesFromContent` `(?<=[.!?])\s+`. |
+| `paragraph_modules` | `id, teacher_id, level, title, content, is_tutorial` | Per-teacher curriculum (`teacher_id` FK users, nullable; unique `(teacher_id,level)`). `content` is 2 short sentences ×3-5w (61 total words, was paragraph prose) — split by `sentencesFromContent` `(?<=[.!?])\s+`. |
 | `paragraph_words` | `id, paragraph_module_id, word, position` | Words extracted via `preg_split \s+` (61 total, short seed). `position` 1..n drives `sentence_stats` slice. |
 
 ### Game Sessions (Append-Only)
@@ -49,7 +50,7 @@ All migrations in `database/migrations/`. No raw SQL. All foreign keys on `user_
 
 | Table | Key Fields | Notes |
 |---|---|---|
-| `settings` | `id, key, value` | Key-value (e.g., report deadlines) |
+| `settings` | `id, teacher_id, key, value` | Per-teacher key-value (`teacher_id` FK users, nullable; unique `(teacher_id,key)`, `2026_12_07_000001`) — e.g. report deadlines |
 
 ## Morph Map
 

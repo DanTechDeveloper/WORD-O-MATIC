@@ -77,6 +77,7 @@ The teacher deadline banner is a single source of truth in `DashboardLayout.jsx`
 - Teacher clicks Send button → response returns immediately, mail processed by queue worker.
 - `reported_at` = deadline timestamp (not current time).
 - Flash data (`sent`, `failed`, `reported_at`) exposed to frontend via `HandleInertiaRequests`.
+- Send is hard-rejected when any selected student has no `parent_email` (backend error); the Reports UI disables selection for no-email rows but keeps them visible so the teacher can add an email.
 
 **Email content** (`student-report.blade.php`, v1.7 redesign) is a projection of the **same `curriculumForUser()` data** that powers `StudentDetails` — parity locked by `ReportTest::test_email_payload_matches_student_details_view_data`:
 

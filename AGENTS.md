@@ -41,11 +41,14 @@ ASR truth: `hooks/Student/useDeepgramRecognition.js` → `lib/speechProcessors.j
 - **Duplicate configs — change both.** Two `opencode.json` (root + `my-app/`) and two `vercel.json` (root `root:"my-app"` vs `my-app/` `root:"."`) exist; update both if permissions or the deploy root change. (`docs/AGENTS.md` used to claim `composer run test` ran vitest; that row now correctly says PHP-only, so this file and the docs agree.)
 
 ## Auth & onboarding
-- Teacher `GET/POST /teacher/login` → `UserController@teacherLoginPost`, `email`+`password` (email lowercased), `throttle:5,1`.
+- Teacher auth: `GET/POST /teacher/login` (`email`+`password`, email lowercased, `throttle:5,1`), `GET/POST /teacher/register`, forgot/reset password (`/teacher/forgot-password`, `/teacher/reset-password/{token}`). Forgot-password is intentionally non-enumerating (same `success` flash whether the email exists or not; reset link/token only for a registered teacher email). `username` was dropped — email is the identity.
 - Student `GET /` → `name` + 4-digit PIN `throttle:30,1`, bcrypt-only `pin` (`$hidden`), reset-only; `EditStudentModal` blank = keep, `TeacherController::pinIsTaken()` checks same-name only.
 - `EnsureUserRole` alias `role`; `CheckStudentOnboarding` gates `/student/*` on a non-default avatar (`/images/boy.svg`/`girl.svg` → `student.splashScreen`, no re-entry). Tutorial flow is unguarded.
 
 ## Gotchas — would miss without help
+- **Multi-teacher data is ownership-scoped.** `students/word_modules/paragraph_modules/settings` carry `teacher_id`; module levels are unique per teacher (`teacher_id,level`) and settings per teacher (`teacher_id,key`). Teacher queries/controllers must scope to the logged-in teacher (e.g. `TeacherController::ownedStudentOrFail()`, teacher-filtered `searchResults` in `HandleInertiaRequests`) — never leak cross-teacher rows. `game_sessions` has no `teacher_id`.
+- **Teacher emails must be unique (app + pending DB constraint).** Register and `TeacherController::updateSender()` normalize+validate `unique:users,email` (settings ignores self). Migration `2026_12_07_220433_add_unique_index_to_users_email.php` adds the DB unique index but is **NOT run** — precheck before `migrate`: `SELECT email, COUNT(*) c FROM users WHERE email IS NOT NULL GROUP BY email HAVING c>1;` (duplicates fail the migration).
+- **Reports send hard-rejects missing parent email.** `ReportController::sendReportEmails()` errors if any selected student has no `parent_email`; Reports UI disables no-email rows but keeps them visible for quick-add.
 - **Mass-assignment drops silently.** New column: migration → `$fillable` → controller response array (`report_sent_at` bug).
 - **Denormalized `students` table** (`points`, `wordBlastAcc`, `storyQuestAcc`, `status`, `read_level`, `speak_level`) is the read source for `TeacherController::dashboard()` — not the progress tables.
 - **Best-score-only.** `ProgressService` never overwrites with a worse play; `classify(wordBlastAcc, storyQuestAcc, wordStarted, storyStarted)` + `finalAverage` are the single SOT (BF26 `started = accuracy>0 OR progress row`); vocab is DB `support`.

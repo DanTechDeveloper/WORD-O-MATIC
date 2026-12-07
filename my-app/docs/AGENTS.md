@@ -52,8 +52,8 @@ No lint. CI (`.github/workflows/ci.yml`) now runs **PHP + JS + Caddy smoke + MyS
 
 Launch essentials: `DESIGN.md:390` §11 + `PRODUCT.md:118` — 19 Student vs Teacher items. Ships now: SEO `app.blade.php:7` (meta + `og-image.png` + `favicon.ico`/`apple-touch-icon.png`/`site.webmanifest`), `public/robots.txt` + `public/sitemap.xml` (4 URLs), role-aware `resources/views/errors/404.blade.php`, `GET /teacher/reports/thank-you` (`Pages/Teacher/Thanks.jsx` via `ReportController::sendReportEmails` redirect), `Components/Shared/Footer.jsx` + `Skeleton.jsx` (calm pulse). Deferred `// ponytail` until public signup/analytics: marketing hero, cookie banner, analytics, real address. Homepage/Splash distilled per DESIGN §6 — no `home-grid-bg`/orb/shape-drift.
 
-Teacher login: `UserController@teacherLoginPost` — validates `email` + `password` (email normalized to lowercase).
-Both login routes are rate-limited: student `throttle:30,1`, teacher `throttle:5,1`.
+Teacher login: `UserController@teacherLoginPost` — validates `email` + `password` (email normalized to lowercase). Teacher register: `GET/POST /teacher/register`. Forgot/reset: `/teacher/forgot-password`, `/teacher/reset-password/{token}` — forgot-password is intentionally non-enumerating (same `success` flash whether the email exists or not; reset link/token only for a registered teacher email). `username` was dropped; email is the identity.
+Login/register/reset routes are rate-limited (student login `throttle:30,1`; teacher auth routes `throttle:5,1`).
 Student PIN is stored bcrypt-only (`pin`) and is **reset-only** — never readable back;
 teachers set a new PIN via `EditStudentModal` (blank = keep current), and
 `TeacherController::pinIsTaken()` rejects any PIN already in use by another student
@@ -61,6 +61,8 @@ teachers set a new PIN via `EditStudentModal` (blank = keep current), and
 same-name rows because login resolves by name + PIN).
 Student login runs `BadgeService::checkAllEligibleBadges($user)` (constructor-injected
 into `UserController`) when the student has a custom avatar.
+
+Multi-teacher ownership: `students/word_modules/paragraph_modules/settings` carry `teacher_id` (per-teacher uniques on module level and setting key). Teacher controllers/queries must scope to the logged-in teacher (e.g. `ownedStudentOrFail()`, teacher-filtered `searchResults`); `game_sessions` has no `teacher_id`.
 
 ## Onboarding
 

@@ -26,7 +26,11 @@ class TeacherGlobalSearchTest extends TestCase
             'name' => $name,
             'student_id' => $studentId,
         ]);
-        $user->student()->create(['section' => $section, 'avatar' => '/images/avatars/ana/head.png']);
+        $user->student()->create([
+            'teacher_id' => $this->teacher->id,
+            'section' => $section,
+            'avatar' => '/images/avatars/ana/head.png',
+        ]);
 
         return $user;
     }
