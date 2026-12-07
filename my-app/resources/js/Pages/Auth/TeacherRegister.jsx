@@ -65,8 +65,9 @@ export default function TeacherRegister() {
                                     name="password"
                                     type={showPassword ? "text" : "password"}
                                     autoComplete="new-password"
+                                    minLength={8}
                                     aria-invalid={errors.password ? "true" : undefined}
-                                    aria-describedby={errors.password ? "password-error" : undefined}
+                                    aria-describedby={errors.password ? "password-error password-hint" : "password-hint"}
                                     value={data.password}
                                     onChange={(e) => setData("password", e.target.value)}
                                     className={`w-full bg-surface-container-highest border-2 border-outline-variant p-4 pr-12 rounded-lg font-bold tracking-widest text-on-surface placeholder-on-surface-variant/60 focus:border-secondary transition-all ${focusRing}`}
@@ -80,6 +81,7 @@ export default function TeacherRegister() {
                                     <span className="material-symbols-outlined">{showPassword ? "visibility_off" : "visibility"}</span>
                                 </button>
                             </div>
+                            <p id="password-hint" className="text-on-surface-variant text-[10px] font-bold ml-2 uppercase tracking-widest">At least 8 characters</p>
                             {errors.password && <p id="password-error" role="alert" className="text-error font-bold text-xs ml-2 uppercase">{errors.password}</p>}
                         </div>
 

@@ -32,12 +32,14 @@ export default function ResetPassword({ token, email }) {
                             <label htmlFor="password" className="text-sm font-black uppercase tracking-widest text-on-surface-variant ml-2">New Password:</label>
                             <div className="relative">
                                 <input id="password" type={showPassword ? "text" : "password"} value={data.password} onChange={(e) => setData("password", e.target.value)}
+                                    minLength={8}
                                     className={`w-full bg-surface-container-highest border-2 border-outline-variant p-4 pr-12 rounded-lg font-bold tracking-widest text-on-surface ${focusRing}`} />
                                 <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"}
                                     className={`absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface ${focusRing} rounded`}>
                                     <span className="material-symbols-outlined">{showPassword ? "visibility_off" : "visibility"}</span>
                                 </button>
                             </div>
+                            <p className="text-on-surface-variant text-[10px] font-bold ml-2 uppercase tracking-widest">At least 8 characters</p>
                             {errors.password && <p role="alert" className="text-error font-bold text-xs ml-2 uppercase">{errors.password}</p>}
                         </div>
                         <div className="space-y-2">

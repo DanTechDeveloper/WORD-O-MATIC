@@ -53,7 +53,7 @@ class UserController extends Controller
         $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
 
         $request->validate([
-            'email' => 'required|email',
+            'email' => 'required|email|max:255',
             'password' => 'required|string',
         ]);
 
@@ -115,7 +115,7 @@ class UserController extends Controller
 
     public function teacherForgotPasswordPost(Request $request)
     {
-        $request->validate(['email' => 'required|email']);
+        $request->validate(['email' => 'required|email|max:255']);
         $email = strtolower(trim((string) $request->input('email')));
 
         // Neutral response to avoid account enumeration.
@@ -140,7 +140,7 @@ class UserController extends Controller
         $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
         $request->validate([
             'token' => 'required',
-            'email' => 'required|email',
+            'email' => 'required|email|max:255',
             'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 

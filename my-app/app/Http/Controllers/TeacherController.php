@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -1023,7 +1024,7 @@ class TeacherController extends Controller
             'fullName' => 'required',
             'section' => 'required',
             'gender' => 'nullable|in:male,female',
-            'parent_email' => 'nullable|email',
+            'parent_email' => 'nullable|email|max:255',
             'pin' => 'nullable|digits:4',
         ]);
 
@@ -1117,7 +1118,7 @@ class TeacherController extends Controller
     {
         $request->validate([
             'current_password' => 'required|string',
-            'password' => 'required|string|min:8|confirmed',
+            'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 
         if (! Hash::check($request->current_password, $request->user()->password)) {
