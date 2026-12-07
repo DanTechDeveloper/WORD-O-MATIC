@@ -106,7 +106,7 @@ export default function GameResults({
                                 label="Best"
                                 value={`${bestScore}/${totalItems}`}
                                 valueClassName="text-quest"
-                                note={bestScore > displayScore ? "Your best" : bestScore === displayScore && bestScore > 0 ? "New best!" : undefined}
+                                note={bestScore > displayScore ? "Your best stays safe!" : bestScore === displayScore && bestScore > 0 ? "New best!" : undefined}
                             />
                             <StatTile
                                 label={deadlineHit ? "You played" : isPracticeMode ? "Practice" : "Score"}
