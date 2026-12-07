@@ -16,16 +16,16 @@ class ReportService
 
     // Past-only by design: this feeds curriculum cutoffs, so a deadline that is
     // still in the future must behave like none at all.
-    public function cutoff(): ?string
+    public function cutoff($teacherId = null): ?string
     {
-        $deadline = Setting::getValue('report_deadline');
+        $deadline = Setting::getValue('report_deadline', null, $teacherId);
 
         return $deadline && Carbon::parse($deadline)->isPast() ? $deadline : null;
     }
 
-    public function deadline(): ?Carbon
+    public function deadline($teacherId = null): ?Carbon
     {
-        $deadline = Setting::getValue('report_deadline');
+        $deadline = Setting::getValue('report_deadline', null, $teacherId);
 
         return $deadline ? Carbon::parse($deadline, config('app.timezone')) : null;
     }

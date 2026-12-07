@@ -16,6 +16,7 @@ class WordModule extends Model
         'level',
         'title',
         'is_tutorial',
+        'teacher_id',
     ];
 
     protected $appends = ['total_points'];
@@ -88,9 +89,17 @@ class WordModule extends Model
         return $query;
     }
 
-    private static function modules(): Collection
+    private static function modules(?int $teacherId = null): Collection
     {
-        return self::with('words')->where('is_tutorial', false)->orderBy('level')->get();
+        return self::with('words')
+            ->where('is_tutorial', false)
+            ->where(function ($q) use ($teacherId) {
+                $teacherId
+                    ? $q->where('teacher_id', $teacherId)
+                    : $q->whereNull('teacher_id');
+            })
+            ->orderBy('level')
+            ->get();
     }
 
     // The single traversal over modules × mastery that every public reader
@@ -128,9 +137,9 @@ class WordModule extends Model
 
     // Batched multi-user read; projects one status out of buildLevels().
     // ponytail: modules hoisted — was re-fetched per user (N×2 queries).
-    private static function statusGroups(array $userIds, string $status, ?string $cutoff): Collection
+    private static function statusGroups(array $userIds, string $status, ?string $cutoff, ?int $teacherId = null): Collection
     {
-        $modules = self::modules();
+        $modules = self::modules($teacherId);
         $masteryByUser = self::masteryQuery($userIds, $cutoff)->get()->groupBy('user_id');
 
         return collect($userIds)->mapWithKeys(fn ($id) => [
@@ -141,14 +150,14 @@ class WordModule extends Model
         ]);
     }
 
-    public static function curriculumForUser(int $userId, ?string $cutoff = null): array
+    public static function curriculumForUser(int $userId, ?string $cutoff = null, ?int $teacherId = null): array
     {
-        return self::curriculumForUsers([$userId], $cutoff)[$userId] ?? [];
+        return self::curriculumForUsers([$userId], $cutoff, $teacherId)[$userId] ?? [];
     }
 
-    public static function curriculumForUsers(array $userIds, ?string $cutoff = null): array
+    public static function curriculumForUsers(array $userIds, ?string $cutoff = null, ?int $teacherId = null): array
     {
-        $modules = self::modules();
+        $modules = self::modules($teacherId);
         $masteryByUser = self::masteryQuery($userIds, $cutoff)->get()->groupBy('user_id');
 
         return collect($userIds)->mapWithKeys(fn ($id) => [
@@ -158,10 +167,20 @@ class WordModule extends Model
 
     public static function saveWithWords(array $data): void
     {
-        $module = self::updateOrCreate(
-            ['level' => $data['level']],
-            ['title' => $data['title']],
-        );
+        $teacherId = $data['teacher_id'] ?? null;
+        $module = self::where('level', $data['level'])
+            ->where(function ($q) use ($teacherId) {
+                if ($teacherId !== null) {
+                    $q->where('teacher_id', $teacherId)->orWhereNull('teacher_id');
+                } else {
+                    $q->whereNull('teacher_id');
+                }
+            })->first();
+        if ($module) {
+            $module->update(['title' => $data['title'], 'teacher_id' => $teacherId ?? $module->teacher_id]);
+        } else {
+            $module = self::create(['level' => $data['level'], 'teacher_id' => $teacherId, 'title' => $data['title']]);
+        }
 
         // ponytail: reuse rows by position, delete only what disappeared.
         //

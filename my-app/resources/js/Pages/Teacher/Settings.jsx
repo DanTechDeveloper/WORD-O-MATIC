@@ -108,10 +108,10 @@ export default function Settings() {
                         <span className="material-symbols-outlined text-quest text-lg" aria-hidden="true">lock</span>
                         Account Security
                     </h2>
-                    <p className="text-on-surface-variant text-xs font-semibold mb-4">Username is fixed. Rotate password with current password.</p>
+                    <p className="text-on-surface-variant text-xs font-semibold mb-4">Email is your login. Rotate password with current password.</p>
                     <div className="mb-4 bg-surface-container-lowest border-2 border-outline/20 rounded-xl px-4 py-3 flex items-center justify-between gap-2">
-                        <span className="text-on-surface-variant text-xs font-black uppercase tracking-widest">Username</span>
-                        <span className="text-white font-bold text-sm">{user?.username || "—"}</span>
+                        <span className="text-on-surface-variant text-xs font-black uppercase tracking-widest">Email</span>
+                        <span className="text-white font-bold text-sm">{user?.email || "—"}</span>
                     </div>
                     <form onSubmit={submitPassword} className="space-y-4">
                         <div>

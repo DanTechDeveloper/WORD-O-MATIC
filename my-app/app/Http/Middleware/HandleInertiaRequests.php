@@ -26,9 +26,17 @@ class HandleInertiaRequests extends Middleware
 
             'auth' => [
                 'user' => fn () => $request->user() ? $request->user()->load(['student' => function ($query) {
-                    $query->select('id', 'user_id', 'points', 'avatar');
+                    $query->select('id', 'user_id', 'points', 'avatar', 'section');
                 }]) : null,
-                'deadline' => fn () => Setting::getValue('report_deadline'),
+                'deadline' => function () use ($request) {
+                    $user = $request->user();
+                    if (! $user) {
+                        return null;
+                    }
+                    $teacherId = $user->isTeacher() ? $user->id : $user->student()->value('teacher_id');
+
+                    return Setting::getValue('report_deadline', null, $teacherId);
+                },
             ],
 
             'flash' => [
@@ -44,7 +52,7 @@ class HandleInertiaRequests extends Middleware
             ],
 
             'teacher' => fn () => $request->user() && $request->user()->isTeacher() ? [
-                'has_deadline' => ! empty(Setting::getValue('report_deadline')),
+                'has_deadline' => ! empty(Setting::getValue('report_deadline', null, $request->user()->id)),
                 'has_word_modules' => WordModule::exists(),
                 'has_paragraph_modules' => ParagraphModule::exists(),
                 'attention_threshold' => ReportService::NEEDS_ATTENTION_ATTEMPTS,
@@ -60,8 +68,17 @@ class HandleInertiaRequests extends Middleware
                         return [];
                     }
 
+                    $teacherId = $request->user()->id;
+                    $singleTeacher = User::where('role', 'teacher')->count() <= 1;
+
                     return User::with('student:id,user_id,section,avatar')
                         ->where('role', 'student')
+                        ->whereHas('student', function ($q) use ($teacherId, $singleTeacher) {
+                            $q->where('teacher_id', $teacherId);
+                            if ($singleTeacher) {
+                                $q->orWhereNull('teacher_id');
+                            }
+                        })
                         ->where(function ($q) use ($search) {
                             $q->where('name', 'like', "%{$search}%")
                                 ->orWhere('student_id', 'like', "%{$search}%");

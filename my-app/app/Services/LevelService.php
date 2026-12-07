@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ParagraphModule;
 use App\Models\StudentParagraphProgress;
+use App\Models\StudentProfile;
 use App\Models\StudentWordProgress;
 use App\Models\WordModule;
 use Illuminate\Support\Collection;
@@ -22,8 +23,17 @@ class LevelService
 
     private function getModuleStatuses(int $userId, string $moduleClass, string $progressClass, string $fk): Collection
     {
+        $teacherId = StudentProfile::where('user_id', $userId)->value('teacher_id');
+
         $modules = $moduleClass::select(['id', 'level', 'title', 'is_tutorial'])
             ->where('is_tutorial', false)
+            // Levels belong to the student's teacher; unowned students keep the
+            // legacy null-owner branch so a missed backfill cannot lock them out.
+            ->where(function ($q) use ($teacherId) {
+                $teacherId
+                    ? $q->where('teacher_id', $teacherId)
+                    : $q->whereNull('teacher_id');
+            })
             ->withCount('words')
             ->orderBy('level', 'asc')
             ->get();

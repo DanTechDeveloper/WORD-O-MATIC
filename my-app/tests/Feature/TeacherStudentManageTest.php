@@ -100,12 +100,12 @@ class TeacherStudentManageTest extends TestCase
         $this->assertFalse(Hash::check('1111', $fresh->pin));
     }
 
-    public function test_rename_into_another_students_name_with_that_pin_is_rejected(): void
+    public function test_rename_into_another_students_name_is_rejected(): void
     {
         $this->makeStudent('Bee B', '1234');
         $student = $this->makeStudent('Old A', '1111');
 
-        // Renaming A to match B's name while reusing B's PIN must collide.
+        // Global-unique name rule: renaming into another student's name is blocked.
         $this->actingAs($this->teacher)
             ->put("/teacher/students/{$student->id}", [
                 'fullName' => 'Bee B',
@@ -114,7 +114,11 @@ class TeacherStudentManageTest extends TestCase
                 'gender' => '',
                 'parent_email' => '',
             ])
-            ->assertSessionHasErrors('pin');
+            ->assertSessionHasErrors('fullName');
+
+        $fresh = $student->fresh();
+        $this->assertEquals('Old A', $fresh->name);
+        $this->assertTrue(Hash::check('1111', $fresh->pin));
     }
 
     public function test_student_details_returns_curricula_and_latest_badge(): void
@@ -177,7 +181,7 @@ class TeacherStudentManageTest extends TestCase
     {
         $student = $this->makeStudent('Sentencer', '1111');
 
-        $paraModule = ParagraphModule::create(['level' => 1, 'title' => 'P1', 'content' => 'The cat. The dog.', 'is_tutorial' => false]);
+        $paraModule = ParagraphModule::create(['level' => 1, 'title' => 'P1', 'content' => 'The cat. The dog.', 'is_tutorial' => false, 'teacher_id' => $this->teacher->id]);
         $paraWord1 = ParagraphWord::create(['paragraph_module_id' => $paraModule->id, 'word' => 'cat', 'position' => 0]);
         $paraWord2 = ParagraphWord::create(['paragraph_module_id' => $paraModule->id, 'word' => 'The', 'position' => 1]);
         $paraWord3 = ParagraphWord::create(['paragraph_module_id' => $paraModule->id, 'word' => 'dog', 'position' => 2]);

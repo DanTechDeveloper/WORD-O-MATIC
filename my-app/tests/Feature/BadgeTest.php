@@ -280,9 +280,9 @@ class BadgeTest extends TestCase
         }
     }
 
-    private function makeWordModule(int $level = 1, int $words = 10): WordModule
+    private function makeWordModule(int $level = 1, int $words = 10, ?int $teacherId = null): WordModule
     {
-        $module = WordModule::create(['level' => $level, 'title' => "Level {$level}"]);
+        $module = WordModule::create(['level' => $level, 'title' => "Level {$level}", 'teacher_id' => $teacherId]);
         foreach (range(1, $words) as $i) {
             Word::create(['word_module_id' => $module->id, 'word' => "w{$i}", 'position' => $i]);
         }
@@ -1119,11 +1119,12 @@ class BadgeTest extends TestCase
         $this->assertSame('shared', $modes['tutorial-complete']);
     }
 
-    private function makeParagraphModuleWithWords(int $level, array $words, bool $tutorial = false): ParagraphModule
+    private function makeParagraphModuleWithWords(int $level, array $words, bool $tutorial = false, ?int $teacherId = null): ParagraphModule
     {
         $module = ParagraphModule::create([
             'level' => $level, 'title' => "P{$level}",
             'content' => implode(' ', $words), 'is_tutorial' => $tutorial,
+            'teacher_id' => $teacherId,
         ]);
         foreach ($words as $i => $w) {
             ParagraphWord::create(['paragraph_module_id' => $module->id, 'word' => $w, 'position' => $i + 1]);
@@ -1200,5 +1201,54 @@ class BadgeTest extends TestCase
         (new BadgeService)->checkGameplayBadges($user, $session->id, 100.0);
 
         $this->assertTrue($this->hasBadge($user, 'story-master'));
+    }
+
+    public function test_word_completion_is_scoped_to_students_teacher(): void
+    {
+        $teacherA = User::factory()->create(['role' => 'teacher']);
+        $teacherB = User::factory()->create(['role' => 'teacher']);
+        [$user] = $this->makeStudent('Scoped Word');
+        $user->student->update(['teacher_id' => $teacherA->id]);
+
+        $a = $this->makeWordModule(1, 5, $teacherA->id);
+        $this->makeWordModule(1, 5, $teacherB->id);
+        StudentWordProgress::create([
+            'user_id' => $user->id, 'word_module_id' => $a->id, 'words_smashed' => 5, 'status' => 'completed',
+        ]);
+
+        $this->assertEquals(100.0, (new BadgeService)->calculateModuleCompletion($user, 'word'));
+    }
+
+    public function test_paragraph_completion_is_scoped_to_students_teacher(): void
+    {
+        $teacherA = User::factory()->create(['role' => 'teacher']);
+        $teacherB = User::factory()->create(['role' => 'teacher']);
+        [$user] = $this->makeStudent('Scoped Para');
+        $user->student->update(['teacher_id' => $teacherA->id]);
+
+        $a = $this->makeParagraphModuleWithWords(1, ['a', 'b', 'c', 'd', 'e'], false, $teacherA->id);
+        $this->makeParagraphModuleWithWords(1, ['f', 'g', 'h', 'i', 'j'], false, $teacherB->id);
+        foreach (ParagraphWord::where('paragraph_module_id', $a->id)->get() as $w) {
+            \App\Models\StudentParagraphMastery::create([
+                'user_id' => $user->id, 'paragraph_word_id' => $w->id, 'status' => 'mastered', 'failed_attempts' => 0,
+            ]);
+        }
+
+        $this->assertEquals(100.0, (new BadgeService)->calculateModuleCompletion($user, 'paragraph'));
+    }
+
+    public function test_legacy_student_completion_counts_only_unowned_modules(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        [$user] = $this->makeStudent('Legacy Completion');
+        $user->student->update(['teacher_id' => null]);
+
+        $legacy = $this->makeWordModule(1, 4, null);
+        $this->makeWordModule(2, 4, $teacher->id);
+        StudentWordProgress::create([
+            'user_id' => $user->id, 'word_module_id' => $legacy->id, 'words_smashed' => 4, 'status' => 'completed',
+        ]);
+
+        $this->assertEquals(100.0, (new BadgeService)->calculateModuleCompletion($user, 'word'));
     }
 }

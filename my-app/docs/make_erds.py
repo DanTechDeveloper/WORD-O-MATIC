@@ -311,7 +311,7 @@ draw(
         },
     ],
     cols_filter={
-        'users': ['id', 'student_id', 'name', 'email', 'username', 'password', 'pin', 'role'],
+        'users': ['id', 'student_id', 'name', 'email', 'password', 'pin', 'role'],
         'students': ['id', 'user_id', 'points', 'status', 'read_level', 'speak_level', 'read_progress', 'speak_progress', 'wordBlastAcc', 'storyQuestAcc', 'section', 'gender'],
         'badges': ['id', 'name', 'slug', 'metric', 'mode', 'threshold_score'],
         'student_badges': ['id', 'user_id', 'badge_id', 'unlocked_session_id', 'status', 'progress', 'earned_at'],
@@ -367,7 +367,7 @@ draw(
         },
     ],
     cols_filter={
-        'users': ['id', 'student_id', 'name', 'email', 'username', 'password', 'pin', 'role'],
+        'users': ['id', 'student_id', 'name', 'email', 'password', 'pin', 'role'],
         'word_modules': ['id', 'level', 'title', 'is_tutorial'],
         'words': ['id', 'word_module_id', 'word', 'position'],
         'student_word_progress': ['id', 'user_id', 'word_module_id', 'status', 'words_smashed', 'accuracy'],
@@ -418,7 +418,7 @@ draw(
         },
     ],
     cols_filter={
-        'users': ['id', 'student_id', 'name', 'email', 'username', 'password', 'pin', 'role'],
+        'users': ['id', 'student_id', 'name', 'email', 'password', 'pin', 'role'],
         'paragraph_modules': ['id', 'level', 'title', 'content', 'is_tutorial'],
         'paragraph_words': ['id', 'paragraph_module_id', 'word', 'position'],
         'student_paragraph_progress': ['id', 'user_id', 'paragraph_module_id', 'status', 'words_smashed', 'accuracy'],

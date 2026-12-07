@@ -143,6 +143,36 @@ class ReportTest extends TestCase
         );
     }
 
+    public function test_deadline_is_isolated_per_teacher_in_shared_props(): void
+    {
+        $teacherB = User::factory()->create(['role' => 'teacher']);
+        $studentB = User::factory()->create(['name' => 'B Student', 'role' => 'student']);
+        StudentProfile::factory()->for($studentB)->create(['teacher_id' => $teacherB->id, 'parent_email' => 'b@email.com']);
+        $this->student->student->update(['teacher_id' => $this->teacher->id]);
+
+        Setting::setValue('report_deadline', '2026-12-25T23:59', $this->teacher->id);
+        Setting::setValue('report_deadline', '2026-12-10T08:00', $teacherB->id);
+
+        $this->actingAs($this->teacher)
+            ->get('/teacher/reports')
+            ->assertInertia(fn ($page) => $page
+                ->where('deadline', '2026-12-25T23:59')
+                ->where('auth.deadline', '2026-12-25T23:59')
+            );
+
+        $this->actingAs($studentB)
+            ->get('/student/dashboard')
+            ->assertInertia(fn ($page) => $page
+                ->where('auth.deadline', '2026-12-10T08:00')
+            );
+
+        $this->actingAs($this->student)
+            ->get('/student/dashboard')
+            ->assertInertia(fn ($page) => $page
+                ->where('auth.deadline', '2026-12-25T23:59')
+            );
+    }
+
     // ─── SEND EMAILS ────────────────────────────────────────────────
 
     public function test_teacher_can_send_report_emails(): void
@@ -158,9 +188,8 @@ class ReportTest extends TestCase
         $response->assertSessionHas('sent', 1);
     }
 
-    public function test_send_emails_counts_students_without_email_as_failed(): void
+    public function test_send_emails_rejects_mixed_batch_when_any_student_has_no_email(): void
     {
-        // Gumawa ng student na walang parent_email
         $noEmailStudent = User::factory()->create(['role' => 'student']);
         StudentProfile::factory()->for($noEmailStudent)->create([
             'parent_email' => null,
@@ -170,13 +199,13 @@ class ReportTest extends TestCase
 
         Setting::setValue('report_deadline', now()->subDay()->format('Y-m-d\TH:i'));
 
-        $response = $this->post(route('teacher.reports.sendEmails'), [
+        $response = $this->from(route('teacher.reports'))->post(route('teacher.reports.sendEmails'), [
             'student_ids' => [$this->student->id, $noEmailStudent->id],
         ]);
 
-        // 1 na-send (may email), 1 failed (walang email)
-        $response->assertSessionHas('sent', 1);
-        $response->assertSessionHas('failed', 1);
+        $response->assertRedirect(route('teacher.reports'));
+        $response->assertSessionHas('error');
+        $this->assertNull($this->student->student->fresh()->report_sent_at);
     }
 
     public function test_send_emails_rejects_bad_student_ids(): void
@@ -244,34 +273,27 @@ class ReportTest extends TestCase
         $response->assertSessionHas('failed', 0);
     }
 
-    public function test_send_emails_stamps_sent_at_only_on_sent_and_redirects_to_thanks(): void
+    public function test_send_emails_stamps_sent_at_and_redirects_to_thanks(): void
     {
-        $noEmailStudent = User::factory()->create(['role' => 'student']);
-        StudentProfile::factory()->for($noEmailStudent)->create([
-            'parent_email' => null,
-        ]);
-
         Setting::setValue('report_deadline', now()->subDay()->format('Y-m-d\TH:i'));
 
         $response = $this->actingAs($this->teacher)
             ->post(route('teacher.reports.sendEmails'), [
-                'student_ids' => [$this->student->id, $noEmailStudent->id],
+                'student_ids' => [$this->student->id],
             ]);
 
         $response->assertRedirect(route('teacher.reports.thanks'));
         $response->assertSessionHas('sent', 1);
-        $response->assertSessionHas('failed', 1);
+        $response->assertSessionHas('failed', 0);
         $response->assertSessionHas('reported_at');
-
-        $this->assertNotNull($this->student->student->refresh()->report_sent_at);
-        $this->assertNull($noEmailStudent->student->refresh()->report_sent_at);
+        $this->assertNotNull($this->student->student->fresh()->report_sent_at);
     }
 
     // ─── WORD ATTEMPT ANALYTICS ─────────────────────────────────────
 
     private function seedWordMastery(string $text, int $fails, string $status = 'training'): void
     {
-        $module = WordModule::create(['level' => 1, 'title' => 'Level 1']);
+        $module = WordModule::create(['level' => 1, 'title' => 'Level 1', 'teacher_id' => $this->teacher->id]);
         $word = Word::create(['word_module_id' => $module->id, 'word' => $text, 'position' => 1]);
 
         StudentWordMastery::create([
@@ -314,7 +336,7 @@ class ReportTest extends TestCase
         $this->seedWordMastery('CAT', 3);
 
         // Story Quest side mirrors the same rule
-        $module = ParagraphModule::create(['level' => 1, 'title' => 'Level 1', 'content' => 'dog', 'is_tutorial' => false]);
+        $module = ParagraphModule::create(['level' => 1, 'title' => 'Level 1', 'content' => 'dog', 'is_tutorial' => false, 'teacher_id' => $this->teacher->id]);
         $pWord = ParagraphWord::create(['paragraph_module_id' => $module->id, 'word' => 'dog', 'position' => 1]);
         StudentParagraphMastery::create([
             'user_id' => $this->student->id,
@@ -327,11 +349,11 @@ class ReportTest extends TestCase
 
         $this->assertSame(
             ['CAT' => 3],
-            $service->trainingAttemptsFrom(WordModule::curriculumForUser($this->student->id)),
+            $service->trainingAttemptsFrom(WordModule::curriculumForUser($this->student->id, null, $this->teacher->id)),
         );
         $this->assertSame(
             ['dog' => 4],
-            $service->trainingAttemptsFrom(ParagraphModule::curriculumForUser($this->student->id)),
+            $service->trainingAttemptsFrom(ParagraphModule::curriculumForUser($this->student->id, null, $this->teacher->id)),
         );
     }
 
@@ -341,8 +363,8 @@ class ReportTest extends TestCase
 
         $service = new ReportService();
 
-        $this->assertSame(['CAT' => 2], $service->trainingAttemptsFrom(WordModule::curriculumForUser($this->student->id)));
-        $this->assertSame([], $service->trainingAttemptsFrom(ParagraphModule::curriculumForUser($this->student->id)));
+        $this->assertSame(['CAT' => 2], $service->trainingAttemptsFrom(WordModule::curriculumForUser($this->student->id, null, $this->teacher->id)));
+        $this->assertSame([], $service->trainingAttemptsFrom(ParagraphModule::curriculumForUser($this->student->id, null, $this->teacher->id)));
     }
 
     public function test_attention_words_exclude_mastered_words(): void
@@ -453,6 +475,24 @@ class ReportTest extends TestCase
         $response->assertSessionHas('sent', 1);
     }
 
+    public function test_send_emails_rejects_students_without_parent_email(): void
+    {
+        Mail::fake();
+        Setting::setValue('report_deadline', now()->subDay()->format('Y-m-d\TH:i'));
+        $this->student->student->update(['parent_email' => null, 'report_sent_at' => null]);
+
+        $response = $this->actingAs($this->teacher)
+            ->from(route('teacher.reports'))
+            ->post(route('teacher.reports.sendEmails'), [
+                'student_ids' => [$this->student->id],
+            ]);
+
+        $response->assertRedirect(route('teacher.reports'));
+        $response->assertSessionHas('error');
+        Mail::assertNothingQueued();
+        $this->assertNull($this->student->student->fresh()->report_sent_at);
+    }
+
     // Cross-surface parity: the parent email and the StudentDetails page must
     // be projections of the SAME curriculumForUser data. Expectations here are
     // derived from what the JSX zones render (labels, training lists,
@@ -464,7 +504,7 @@ class ReportTest extends TestCase
         Setting::setValue('report_deadline', now()->subDay()->format('Y-m-d\TH:i'));
 
         // Word Blast: quiet training word, flagged word, Recovered word
-        $wbModule = WordModule::create(['level' => 1, 'title' => 'Phonics']);
+        $wbModule = WordModule::create(['level' => 1, 'title' => 'Phonics', 'teacher_id' => $this->teacher->id]);
         foreach ([['CAT', 1, 'training'], ['SUN', 7, 'training'], ['HAT', 3, 'mastered']] as $i => [$text, $fails, $status]) {
             $word = Word::create(['word_module_id' => $wbModule->id, 'word' => $text, 'position' => $i + 1]);
             $this->backdatedMastery(StudentWordMastery::class, [
@@ -476,7 +516,7 @@ class ReportTest extends TestCase
         }
 
         // Story Quest: flagged sentence words + a Recovered one
-        $sqModule = ParagraphModule::create(['level' => 1, 'title' => 'First Sentences', 'content' => 'The dog can run.', 'is_tutorial' => false]);
+        $sqModule = ParagraphModule::create(['level' => 1, 'title' => 'First Sentences', 'content' => 'The dog can run.', 'is_tutorial' => false, 'teacher_id' => $this->teacher->id]);
         foreach ([['dog', 7, 'training'], ['run', 9, 'mastered'], ['The', 0, 'mastered']] as $i => [$text, $fails, $status]) {
             $pWord = ParagraphWord::create(['paragraph_module_id' => $sqModule->id, 'word' => $text, 'position' => $i + 1]);
             $this->backdatedMastery(StudentParagraphMastery::class, [
@@ -490,7 +530,7 @@ class ReportTest extends TestCase
         // A FULLY MASTERED sentence that still carries history. This is the row
         // the old `mastery === 'training'` filter dropped on the floor, taking
         // the child's hard-won attempts with it.
-        $sqDone = ParagraphModule::create(['level' => 2, 'title' => 'Second Sentences', 'content' => 'A big fox jumps.', 'is_tutorial' => false]);
+        $sqDone = ParagraphModule::create(['level' => 2, 'title' => 'Second Sentences', 'content' => 'A big fox jumps.', 'is_tutorial' => false, 'teacher_id' => $this->teacher->id]);
         foreach ([['fox', 5, 'mastered'], ['jumps', 0, 'mastered'], ['A', 0, 'mastered'], ['big', 0, 'mastered']] as $i => [$text, $fails, $status]) {
             $pWord = ParagraphWord::create(['paragraph_module_id' => $sqDone->id, 'word' => $text, 'position' => $i + 1]);
             $this->backdatedMastery(StudentParagraphMastery::class, [
@@ -1278,8 +1318,9 @@ class ReportTest extends TestCase
     public function test_export_row_carries_hardest_module_and_word(): void
     {
         Setting::setValue('report_deadline', now()->subDay()->format('Y-m-d\TH:i'));
+        $this->student->student->update(['teacher_id' => $this->teacher->id]);
 
-        $module = WordModule::create(['level' => 1, 'title' => 'Level 1']);
+        $module = WordModule::create(['level' => 1, 'title' => 'Level 1', 'teacher_id' => $this->teacher->id]);
         foreach ([['CAT', 5], ['BIRD', 4], ['ZOO', 1]] as $i => [$text, $fails]) {
             $word = Word::create(['word_module_id' => $module->id, 'word' => $text, 'position' => $i + 1]);
             $row = StudentWordMastery::create([
@@ -1309,6 +1350,50 @@ class ReportTest extends TestCase
                 && $row['hardestSqModule'] === 'N/A'
                 && $row['hardestSqWord'] === 'N/A'
                 && $row['hardestSqAttempts'] === 0;
+        });
+    }
+
+    public function test_export_uses_the_logged_in_teachers_modules(): void
+    {
+        Setting::setValue('report_deadline', now()->subDay()->format('Y-m-d\TH:i'));
+
+        $teacherB = User::factory()->create(['role' => 'teacher']);
+        $this->student->student->update(['teacher_id' => $this->teacher->id]);
+
+        $aModule = WordModule::create(['level' => 1, 'title' => 'AlphaMod', 'teacher_id' => $this->teacher->id]);
+        $aWord = Word::create(['word_module_id' => $aModule->id, 'word' => 'ALPHA', 'position' => 1]);
+        $row = StudentWordMastery::create([
+            'user_id' => $this->student->id,
+            'word_id' => $aWord->id,
+            'status' => 'training',
+            'failed_attempts' => 4,
+        ]);
+        $row->created_at = now()->subDays(2);
+        $row->save();
+
+        $bModule = WordModule::create(['level' => 1, 'title' => 'BravoMod', 'teacher_id' => $teacherB->id]);
+        $bWord = Word::create(['word_module_id' => $bModule->id, 'word' => 'BRAVO', 'position' => 1]);
+        $bRow = StudentWordMastery::create([
+            'user_id' => $this->student->id,
+            'word_id' => $bWord->id,
+            'status' => 'training',
+            'failed_attempts' => 9,
+        ]);
+        $bRow->created_at = now()->subDays(2);
+        $bRow->save();
+
+        \Maatwebsite\Excel\Facades\Excel::fake();
+
+        $this->actingAs($this->teacher)
+            ->get(route('teacher.reports.export'))
+            ->assertSuccessful();
+
+        \Maatwebsite\Excel\Facades\Excel::assertDownloaded('class-report.xlsx', function (ReportsExport $export) {
+            $prop = new \ReflectionProperty(ReportsExport::class, 'students');
+            $row = collect($prop->getValue($export))->firstWhere('name', 'Test Student');
+
+            return $row['hardestWbWord'] === 'ALPHA'
+                && $row['hardestWbModule'] === 'Level 1: AlphaMod';
         });
     }
 }

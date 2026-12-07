@@ -4,9 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\BadgeService;
+use Database\Seeders\CurriculumSeeder;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password as PasswordBroker;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,11 +24,13 @@ class UserController extends Controller
 
     public function logout(Request $request)
     {
+        $isTeacher = $request->user()->role === 'teacher';
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route($isTeacher ? 'teacher.login' : 'login');
     }
 
     public function index(): InertiaResponse
@@ -43,25 +50,115 @@ class UserController extends Controller
 
     public function teacherLoginPost(Request $request)
     {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
+
         $request->validate([
-            'username' => 'required|string',
+            'email' => 'required|email',
             'password' => 'required|string',
         ]);
 
-        $user = User::where('username', $request->username)
+        $user = User::where('email', $request->email)
             ->where('role', 'teacher')
             ->first();
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
             return back()->withErrors([
-                'username' => 'Invalid teacher credentials',
+                'email' => 'Invalid teacher credentials',
             ]);
         }
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('teacher.dashboard');
+        return redirect()->route('teacher.dashboard')->with('success', 'Logged in successfully.');
+    }
+
+    public function teacherRegister(Request $request): Response
+    {
+        $response = Inertia::render('Auth/TeacherRegister')->toResponse($request);
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        return $response;
+    }
+
+    public function teacherRegisterPost(Request $request)
+    {
+        $request->merge([
+            'name' => trim((string) $request->input('name', '')),
+            'email' => strtolower(trim((string) $request->input('email', ''))),
+        ]);
+
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ]);
+
+        $user = User::create([
+            'name' => trim($data['name']),
+            'email' => strtolower(trim($data['email'])),
+            'password' => $data['password'], // hashed by model cast
+            'role' => 'teacher',
+        ]);
+
+        (new CurriculumSeeder)->seedForTeacher($user->id, 'A');
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('teacher.dashboard')->with('success', 'Account created successfully.');
+    }
+
+    public function teacherForgotPassword(): InertiaResponse
+    {
+        return Inertia::render('Auth/ForgotPassword');
+    }
+
+    public function teacherForgotPasswordPost(Request $request)
+    {
+        $request->validate(['email' => 'required|email']);
+        $email = strtolower(trim((string) $request->input('email')));
+
+        // Neutral response to avoid account enumeration.
+        $user = User::where('email', $email)->where('role', 'teacher')->first();
+        if ($user) {
+            PasswordBroker::sendResetLink(['email' => $email]);
+        }
+
+        return back()->with('success', 'If that email exists, a password reset link has been sent.');
+    }
+
+    public function teacherResetPassword(Request $request, string $token): InertiaResponse
+    {
+        return Inertia::render('Auth/ResetPassword', [
+            'token' => $token,
+            'email' => (string) $request->query('email', ''),
+        ]);
+    }
+
+    public function teacherResetPasswordPost(Request $request)
+    {
+        $request->merge(['email' => strtolower(trim((string) $request->input('email', '')))]);
+        $request->validate([
+            'token' => 'required',
+            'email' => 'required|email',
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ]);
+
+        $status = PasswordBroker::reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function (User $user, string $password) {
+                $user->forceFill([
+                    'password' => $password, // hashed by model cast
+                ])->save();
+                event(new PasswordReset($user));
+            }
+        );
+
+        if ($status === PasswordBroker::PASSWORD_RESET) {
+            return redirect()->route('teacher.login')->with('status', __($status));
+        }
+
+        return back()->withErrors(['email' => __($status)]);
     }
 
     public function login(Request $request)

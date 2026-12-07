@@ -599,13 +599,14 @@ class ModuleCrudTest extends TestCase
     // sentencesFromContent(); renumbering would silently misreport mastery.
     public function test_paragraph_curriculum_sentence_alignment_holds_after_edit(): void
     {
-        ParagraphModule::saveWithContent([
+        $this->actingAs($this->teacher)->put('/teacher/paragraphModules', [
             'level' => 1,
             'title' => 'P1',
             'content' => 'The cat sat. The dog ran fast.',
-        ]);
+        ])->assertSessionHasNoErrors();
         $student = User::factory()->create(['role' => 'student']);
-        $module = ParagraphModule::where('level', 1)->firstOrFail();
+        $student->student()->create(['teacher_id' => $this->teacher->id]);
+        $module = ParagraphModule::where('level', 1)->where('teacher_id', $this->teacher->id)->firstOrFail();
         // Master every word of the FIRST sentence only.
         $module->words()->where('position', '<=', 3)->each(function ($word) use ($student) {
             StudentParagraphMastery::create([
@@ -626,7 +627,7 @@ class ModuleCrudTest extends TestCase
             'force' => true,
         ])->assertSessionHasNoErrors();
 
-        $curriculum = ParagraphModule::curriculumForUser($student->id);
+        $curriculum = ParagraphModule::curriculumForUser($student->id, null, $this->teacher->id);
         $sentences = $curriculum[0]['sentences'];
         $this->assertSame(['The cat sat.', 'The dog ran fast!'], $sentences);
         // Sentence 1 fully mastered; sentence 2 untouched.
@@ -781,20 +782,33 @@ class ModuleCrudTest extends TestCase
     // non-destructive write must not skip or reorder anything.
     public function test_seeders_produce_full_curriculum_and_stay_idempotent(): void
     {
-        $this->seed(CurriculumSeeder::class);
-        $this->seed(DatabaseSeeder::class);
+        $teacherA = \App\Models\User::factory()->create(['role' => 'teacher']);
+        $teacherB = \App\Models\User::factory()->create(['role' => 'teacher']);
 
-        $this->assertSame(11, WordModule::count(), '10 levels + tutorial');
-        $this->assertSame(11, ParagraphModule::count(), '10 levels + tutorial');
-        $this->assertCount(10, WordModule::where('level', 4)->firstOrFail()->words);
-        $this->assertTrue((bool) WordModule::where('level', 0)->firstOrFail()->is_tutorial);
-        $this->assertCount(5, WordModule::where('level', 0)->firstOrFail()->words);
+        // Global shared tutorial.
+        $tutorial = WordModule::create(['level' => 0, 'title' => 'Tutorial', 'is_tutorial' => true, 'teacher_id' => null]);
+        foreach (CurriculumSeeder::tutorialWords() as $pos => $word) {
+            \App\Models\Word::create(['word_module_id' => $tutorial->id, 'word' => $word, 'position' => $pos + 1]);
+        }
+        $pt = ParagraphModule::create(['level' => 0, 'title' => 'Tutorial', 'is_tutorial' => true, 'teacher_id' => null, 'content' => CurriculumSeeder::paragraphsByLevel()[0]]);
+        foreach (preg_split('/\s+/', trim($pt->content), -1, PREG_SPLIT_NO_EMPTY) as $pos => $word) {
+            \App\Models\ParagraphWord::create(['paragraph_module_id' => $pt->id, 'word' => $word, 'position' => $pos + 1]);
+        }
+
+        (new CurriculumSeeder)->seedForTeacher($teacherA->id, 'A');
+        (new CurriculumSeeder)->seedForTeacher($teacherB->id, 'B');
+
+        $this->assertSame(1, WordModule::whereNull('teacher_id')->where('is_tutorial', true)->count());
+        $this->assertSame(10, WordModule::where('teacher_id', $teacherA->id)->where('is_tutorial', false)->count());
+        $this->assertSame(10, WordModule::where('teacher_id', $teacherB->id)->where('is_tutorial', false)->count());
+        $this->assertCount(10, WordModule::where('teacher_id', $teacherA->id)->where('level', 4)->firstOrFail()->words);
 
         $firstIds = WordModule::all()->flatMap(fn ($m) => $m->words->pluck('id'))->sort()->values()->all();
-        $this->seed(CurriculumSeeder::class);
+        (new CurriculumSeeder)->seedForTeacher($teacherA->id, 'A');
+        (new CurriculumSeeder)->seedForTeacher($teacherB->id, 'B');
         $secondIds = WordModule::all()->flatMap(fn ($m) => $m->words->pluck('id'))->sort()->values()->all();
 
-        $this->assertSame(11, WordModule::count(), 're-seed duplicated modules');
+        $this->assertSame(21, WordModule::count(), 're-seed duplicated modules');
         $this->assertSame($firstIds, $secondIds, 're-seed duplicated or renumbered words');
     }
 

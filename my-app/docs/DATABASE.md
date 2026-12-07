@@ -10,7 +10,7 @@ All migrations in `database/migrations/`. No raw SQL. All foreign keys on `user_
 
 | Table | Key Fields | Notes |
 |---|---|---|
-| `users` | `id, student_id, name, email, username, password, pin, role` | role = teacher/student. PIN is bcrypt-only (`pin`, unique per student, `pin_plain` dropped 2026-08-10) and reset-only — never readable back |
+| `users` | `id, student_id, name, email, password, pin, role` | role = teacher/student. PIN is bcrypt-only (`pin`, unique per student, `pin_plain` dropped 2026-08-10) and reset-only — never readable back |
 | `sessions` | Laravel session storage | |
 
 ### Student Data

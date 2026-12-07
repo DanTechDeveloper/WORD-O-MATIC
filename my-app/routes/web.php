@@ -13,6 +13,12 @@ Route::middleware('guest')->group(function () {
     Route::post('/', [UserController::class, 'login'])->middleware('throttle:30,1');
     Route::get('/teacher/login', [UserController::class, 'teacherLogin'])->name('teacher.login');
     Route::post('/teacher/login', [UserController::class, 'teacherLoginPost'])->middleware('throttle:5,1');
+    Route::get('/teacher/register', [UserController::class, 'teacherRegister'])->name('teacher.register');
+    Route::post('/teacher/register', [UserController::class, 'teacherRegisterPost'])->middleware('throttle:10,1');
+    Route::get('/teacher/forgot-password', [UserController::class, 'teacherForgotPassword'])->name('teacher.password.request');
+    Route::post('/teacher/forgot-password', [UserController::class, 'teacherForgotPasswordPost'])->middleware('throttle:5,1')->name('teacher.password.email');
+    Route::get('/teacher/reset-password/{token}', [UserController::class, 'teacherResetPassword'])->name('password.reset');
+    Route::post('/teacher/reset-password', [UserController::class, 'teacherResetPasswordPost'])->middleware('throttle:5,1')->name('teacher.password.update');
 });
 
 // Public legal — guest and auth both can see, no role gate

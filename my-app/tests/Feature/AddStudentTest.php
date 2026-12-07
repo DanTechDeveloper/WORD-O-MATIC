@@ -226,53 +226,53 @@ class AddStudentTest extends TestCase
         $this->assertEquals('/images/avatars/ana/head.png', $profile->avatar);
     }
 
-    public function test_store_rejects_pin_already_in_use(): void
+    public function test_store_rejects_duplicate_name_even_with_different_pin(): void
     {
         $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload());
 
         $response = $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
             'studentID' => '2023-000002',
-            'pin' => '1234',
+            'pin' => '5678',
         ]));
 
-        $response->assertSessionHasErrors('pin');
+        $response->assertSessionHasErrors('fullName');
         $this->assertEquals(1, User::where('role', 'student')->count());
     }
 
-    public function test_update_student_rejects_pin_already_in_use(): void
+    public function test_update_student_rejects_rename_to_existing_name(): void
     {
         $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload());
 
-        $target = User::factory()->create(['role' => 'student', 'name' => 'LEO JUPITER']);
-        $target->student()->create(['section' => '6-STEM-B']);
+        $target = User::factory()->create(['role' => 'student', 'name' => 'OTHER STUDENT']);
+        $target->student()->create(['section' => '6-STEM-B', 'teacher_id' => $this->teacher->id]);
 
         $response = $this->actingAs($this->teacher)->put("/teacher/students/{$target->id}", [
             'fullName' => 'LEO JUPITER',
             'section' => '6-STEM-B',
-            'pin' => '1234',
+            'pin' => '5678',
             'gender' => '',
             'parent_email' => '',
         ]);
 
-        $response->assertSessionHasErrors('pin');
+        $response->assertSessionHasErrors('fullName');
     }
 
-    public function test_update_rejects_pin_with_trailing_space_same_name(): void
+    public function test_update_rejects_rename_to_existing_name_with_trailing_space(): void
     {
         $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload());
 
-        $target = User::factory()->create(['role' => 'student', 'name' => 'LEO JUPITER']);
-        $target->student()->create(['section' => '6-STEM-B']);
+        $target = User::factory()->create(['role' => 'student', 'name' => 'OTHER STUDENT']);
+        $target->student()->create(['section' => '6-STEM-B', 'teacher_id' => $this->teacher->id]);
 
         $response = $this->actingAs($this->teacher)->put("/teacher/students/{$target->id}", [
             'fullName' => 'LEO JUPITER ',
             'section' => '6-STEM-B',
-            'pin' => '1234',
+            'pin' => '5678',
             'gender' => '',
             'parent_email' => '',
         ]);
 
-        $response->assertSessionHasErrors('pin');
+        $response->assertSessionHasErrors('fullName');
     }
 
     public function test_store_allows_same_pin_for_different_names(): void
@@ -375,5 +375,89 @@ class AddStudentTest extends TestCase
             ->assertRedirect(route('teacher.login'));
 
         $this->assertEquals(0, User::where('role', 'student')->count());
+    }
+
+    public function test_duplicate_student_name_is_rejected_globally(): void
+    {
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => 'JUAN DELA CRUZ', 'studentID' => 'ID-1', 'pin' => '1111',
+        ]));
+
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => 'JUAN DELA CRUZ', 'studentID' => 'ID-2', 'pin' => '2222',
+        ]))->assertSessionHasErrors('fullName');
+
+        $this->assertEquals(1, User::where('role', 'student')->count());
+    }
+
+    public function test_duplicate_student_name_is_case_insensitive_and_trimmed(): void
+    {
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => 'JUAN DELA CRUZ', 'studentID' => 'ID-1', 'pin' => '1111',
+        ]));
+
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => '  juan dela cruz  ', 'studentID' => 'ID-2', 'pin' => '2222',
+        ]))->assertSessionHasErrors('fullName');
+    }
+
+    public function test_duplicate_student_name_rejects_internal_whitespace_variants(): void
+    {
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => 'Dan Monsalve', 'studentID' => 'ID-1', 'pin' => '1111',
+        ]));
+
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => 'Dan   Monsalve', 'studentID' => 'ID-2', 'pin' => '2222',
+        ]))->assertSessionHasErrors('fullName');
+
+        $this->assertEquals(1, User::where('role', 'student')->count());
+    }
+
+    public function test_update_student_keeps_own_name_but_rejects_other_existing_name(): void
+    {
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => 'ALPHA', 'studentID' => 'ID-1', 'pin' => '1111',
+        ]));
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => 'BRAVO', 'studentID' => 'ID-2', 'pin' => '2222',
+        ]));
+
+        $alpha = User::where('name', 'ALPHA')->first();
+        $bravo = User::where('name', 'BRAVO')->first();
+
+        // keep own name
+        $this->actingAs($this->teacher)->put('/teacher/students/'.$alpha->id, [
+            'fullName' => 'ALPHA', 'section' => 'X', 'gender' => 'male', 'parent_email' => null,
+        ])->assertRedirect();
+
+        // rename to existing
+        $this->actingAs($this->teacher)->put('/teacher/students/'.$bravo->id, [
+            'fullName' => 'ALPHA', 'section' => 'X', 'gender' => 'male', 'parent_email' => null,
+        ])->assertSessionHasErrors('fullName');
+    }
+
+    public function test_store_bulk_rejects_duplicate_student_name_in_batch_or_db(): void
+    {
+        $this->actingAs($this->teacher)->post('/teacher/addStudent', $this->validPayload([
+            'fullName' => 'EXISTING', 'studentID' => 'ID-0', 'pin' => '0000',
+        ]));
+
+        // duplicate inside batch
+        $this->actingAs($this->teacher)->post('/teacher/addStudents', [
+            'students' => [
+                $this->validPayload(['fullName' => 'SAME', 'studentID' => 'ID-1', 'pin' => '1111']),
+                $this->validPayload(['fullName' => 'same', 'studentID' => 'ID-2', 'pin' => '2222']),
+            ],
+        ])->assertSessionHasErrors('students.1.fullName');
+
+        // duplicate against DB
+        $this->actingAs($this->teacher)->post('/teacher/addStudents', [
+            'students' => [
+                $this->validPayload(['fullName' => 'EXISTING', 'studentID' => 'ID-3', 'pin' => '3333']),
+            ],
+        ])->assertSessionHasErrors('students.0.fullName');
+
+        $this->assertEquals(1, User::where('role', 'student')->count());
     }
 }

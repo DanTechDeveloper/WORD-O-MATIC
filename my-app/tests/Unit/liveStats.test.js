@@ -291,8 +291,11 @@ describe("the endpoints", () => {
         // students.updated_at alone would silently drop badge awards: a round
         // that improved nothing never calls $student->update(), yet
         // checkGameplayBadges() still runs and can award off that session.
-        expect(controller).toContain("StudentProfile::max('updated_at')");
-        expect(controller).toContain("GameSession::max('id')");
+        // Both halves are scoped to this teacher's students — a global MAX would
+        // refetch on another teacher's activity.
+        expect(controller).toContain("pluck('users.id')");
+        expect(controller).toContain("StudentProfile::whereIn('user_id', $studentIds)->max('updated_at')");
+        expect(controller).toContain("GameSession::whereIn('user_id', $studentIds)->max('id')");
     });
 
     test("one shared protocol helper — no per-view copy of the rules", () => {

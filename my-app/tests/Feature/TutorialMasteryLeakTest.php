@@ -42,11 +42,12 @@ class TutorialMasteryLeakTest extends TestCase
 
         $this->teacher = User::factory()->create(['role' => 'teacher']);
         $this->student = User::factory()->create(['role' => 'student']);
+        \App\Models\StudentProfile::factory()->for($this->student)->create(['teacher_id' => $this->teacher->id]);
     }
 
     private function makeTutoredWordModule(): Word
     {
-        $tutorial = WordModule::create(['level' => 0, 'title' => 'Tutorial', 'is_tutorial' => true]);
+        $tutorial = WordModule::create(['level' => 0, 'title' => 'Tutorial', 'is_tutorial' => true, 'teacher_id' => $this->teacher->id]);
         Word::create(['word_module_id' => $tutorial->id, 'word' => 'TUTWORD', 'position' => 1]);
 
         return Word::where('word', 'TUTWORD')->firstOrFail();
@@ -54,7 +55,7 @@ class TutorialMasteryLeakTest extends TestCase
 
     private function makeRealWordModule(): Word
     {
-        $real = WordModule::create(['level' => 1, 'title' => 'Real', 'is_tutorial' => false]);
+        $real = WordModule::create(['level' => 1, 'title' => 'Real', 'is_tutorial' => false, 'teacher_id' => $this->teacher->id]);
         Word::create(['word_module_id' => $real->id, 'word' => 'REALWORD', 'position' => 1]);
 
         return Word::where('word', 'REALWORD')->firstOrFail();
@@ -79,7 +80,7 @@ class TutorialMasteryLeakTest extends TestCase
             'failed_attempts' => 2,
         ]);
 
-        $curriculum = WordModule::curriculumForUser($this->student->id);
+        $curriculum = WordModule::curriculumForUser($this->student->id, null, $this->teacher->id);
         $rendered = json_encode($curriculum);
 
         // Sanity: the row EXISTS. Without this, every assertion below is vacuous.
@@ -160,7 +161,7 @@ class TutorialMasteryLeakTest extends TestCase
             'status' => 'training', 'failed_attempts' => 1,
         ]);
 
-        $hardest = StudentWordMastery::hardestWord();
+        $hardest = StudentWordMastery::hardestWord([$this->student->id]);
         $this->assertNotNull($hardest);
         $this->assertNotSame('TUTWORD', $hardest['word'] ?? null);
     }
@@ -198,7 +199,7 @@ class TutorialMasteryLeakTest extends TestCase
 
         // No tutorial play, no progress row at all — the post-tutorial state.
         $this->assertSame([], StudentWordMastery::where('user_id', $this->student->id)->get()->toArray());
-        $curriculum = WordModule::curriculumForUser($this->student->id);
+        $curriculum = WordModule::curriculumForUser($this->student->id, null, $this->teacher->id);
         $this->assertSame('unseen', $curriculum[0]['word_stats'][0]['mastery']);
         $this->assertSame(0, $curriculum[0]['word_stats'][0]['failed_attempts']);
 
@@ -208,7 +209,7 @@ class TutorialMasteryLeakTest extends TestCase
             'status' => 'mastered', 'failed_attempts' => 0,
         ]);
 
-        $after = WordModule::curriculumForUser($this->student->id);
+        $after = WordModule::curriculumForUser($this->student->id, null, $this->teacher->id);
         $this->assertSame('mastered', $after[0]['word_stats'][0]['mastery']);
         $this->assertSame(0, $after[0]['word_stats'][0]['failed_attempts']);
         $this->assertSame(['REALWORD'], $after[0]['mastered']);

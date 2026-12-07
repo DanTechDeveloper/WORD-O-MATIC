@@ -31,6 +31,30 @@ class TeacherController extends Controller
         protected ReportService $reportService,
     ) {}
 
+    private function teacherId(): int
+    {
+        return (int) auth()->id();
+    }
+
+    private function studentsQuery()
+    {
+        $teacherId = $this->teacherId();
+        $singleTeacher = User::where('role', 'teacher')->count() <= 1;
+        return User::where('role', 'student')
+            ->whereHas('student', function ($q) use ($teacherId, $singleTeacher) {
+                $q->where('teacher_id', $teacherId);
+                if ($singleTeacher) $q->orWhereNull('teacher_id');
+            });
+    }
+
+    private function ownedStudentOrFail($studentId): User
+    {
+        $user = $this->studentsQuery()->with(['student'])->find($studentId);
+        if ($user) return $user;
+        // legacy compat: student user record exists but has no profile row
+        return User::with(['student'])->where('role', 'student')->whereDoesntHave('student')->findOrFail($studentId);
+    }
+
     public function dashboard()
     {
         return Inertia::render('Teacher/Dashboard', $this->dashboardStats());
@@ -94,12 +118,12 @@ class TeacherController extends Controller
     // Per-student. Same prop shape as show(), so the page spread-merges it.
     public function liveStudent(Request $request, $studentId)
     {
-        $user = User::with(['student'])->where('role', 'student')->findOrFail($studentId);
-        $cutoff = $this->reportService->cutoff();
+        $user = $this->ownedStudentOrFail($studentId);
+        $cutoff = $this->reportService->cutoff($this->teacherId());
 
         return $this->liveJson($request, array_merge($user->toArray(), [
-            'readCurriculum' => WordModule::curriculumForUser($studentId, $cutoff),
-            'speakCurriculum' => ParagraphModule::curriculumForUser($studentId, $cutoff),
+            'readCurriculum' => WordModule::curriculumForUser($studentId, $cutoff, $this->teacherId()),
+            'speakCurriculum' => ParagraphModule::curriculumForUser($studentId, $cutoff, $this->teacherId()),
             'latestBadge' => $this->reportService->latestBadge($studentId),
         ]));
     }
@@ -135,9 +159,9 @@ class TeacherController extends Controller
     //
     //  - students.updated_at moves on every scored round (ProgressService
     //    update/level/status) AND on every teacher write (add/edit student,
-    //    settings). A ~100-row MAX() scan — trivial.
-    //  - game_sessions.id is an AUTO_INCREMENT PK, so MAX() is O(1) on InnoDB,
-    //    and logSession() inserts on EVERY round. This half is what catches a
+    //    settings). Scoped to this teacher's students — a class-sized scan.
+    //  - game_sessions.id is an indexed FK and logSession() inserts on EVERY
+    //    round, so MAX(id) over the same class-sized id set still catches a
     //    round that improved nothing: ProgressService skips $student->update()
     //    when the best score did not change ($isNewBest false, $delta 0), so
     //    students.updated_at stays put — yet checkGameplayBadges() still runs
@@ -145,9 +169,10 @@ class TeacherController extends Controller
     //    students-only watermark would silently drop those awards forever.
     private function liveWatermark(): string
     {
-        $studentTs = StudentProfile::max('updated_at');
-        $sessionId = GameSession::max('id');
-        $studentCount = User::where('role', 'student')->count();
+        $studentIds = (clone $this->studentsQuery())->pluck('users.id');
+        $studentTs = StudentProfile::whereIn('user_id', $studentIds)->max('updated_at');
+        $sessionId = GameSession::whereIn('user_id', $studentIds)->max('id');
+        $studentCount = $studentIds->count();
 
         return ($studentTs ? Carbon::parse($studentTs)->toIso8601String() : '-')
             .'|'
@@ -163,7 +188,7 @@ class TeacherController extends Controller
         return Inertia::render('Teacher/Students', [
             'data' => $page,
             'sections' => $this->sectionList(),
-            'existingStudentIds' => User::where('role', 'student')->whereNotNull('student_id')->pluck('student_id'),
+            'existingStudentIds' => $this->studentsQuery()->whereNotNull('student_id')->pluck('student_id'),
             'filters' => $this->studentFilters($request),
         ]);
     }
@@ -199,10 +224,10 @@ class TeacherController extends Controller
         // with() after paginate() — it is the same two queries, and the reorder
         // only makes through()'s eager transform ordering load-bearing.
         // Locked at real scale by tests/Feature/StudentsEagerLoadScopeTest.php.
-        $query = User::with([
+        $query = $this->studentsQuery()->with([
             'student.wordProgress.wordModule',
             'student.paragraphProgress.paragraphModule',
-        ])->where('role', 'student');
+        ]);
 
         if ($section) {
             $query->whereHas('student', fn ($q) => $q->where('section', $section));
@@ -290,7 +315,12 @@ class TeacherController extends Controller
 
     private function sectionList()
     {
-        return StudentProfile::whereHas('user', fn ($q) => $q->where('role', 'student'))
+        $teacherId = $this->teacherId();
+        $singleTeacher = User::where('role', 'teacher')->count() <= 1;
+        return StudentProfile::where(function($q) use ($teacherId, $singleTeacher){
+                $q->where('teacher_id', $teacherId);
+                if ($singleTeacher) $q->orWhereNull('teacher_id');
+            })->whereHas('user', fn ($q) => $q->where('role', 'student'))
             ->whereNotNull('section')
             ->where('section', '!=', '')
             ->distinct()
@@ -301,11 +331,16 @@ class TeacherController extends Controller
 
     private function dashboardStats(): array
     {
-        $compute = function () {
-            $allStudents = StudentProfile::join('users', 'users.id', '=', 'students.user_id')
-                ->where('users.role', 'student')
-                ->select(['students.*', 'users.name'])
-                ->get();
+        $teacherId = $this->teacherId();
+        $singleTeacher = User::where('role', 'teacher')->count() <= 1;
+        $allStudents = StudentProfile::join('users', 'users.id', '=', 'students.user_id')
+            ->where('users.role', 'student')
+            ->where(function($q) use ($teacherId, $singleTeacher){
+                $q->where('students.teacher_id', $teacherId);
+                if ($singleTeacher) $q->orWhereNull('students.teacher_id');
+            })
+            ->select(['students.*', 'users.name'])
+            ->get();
 
         $avgReadAccuracy = $allStudents->avg('wordBlastAcc') ?? 0;
         $avgSpeakAccuracy = $allStudents->avg('storyQuestAcc') ?? 0;
@@ -319,8 +354,6 @@ class TeacherController extends Controller
 
         $sections = $allStudents->pluck('section')->unique()->filter();
 
-        // Same thresholds as per-student status via the shared classifier,
-        // translated to display labels for the section cards.
         $statusLabels = [
             'onTrack' => 'On Track',
             'support' => 'Needs Support',
@@ -367,9 +400,8 @@ class TeacherController extends Controller
 
         $students = [];
         foreach ($allStudents as $student) {
-            // ponytail: stored status is SOT — written only via ProgressService::classify()
             $status = $student->status ?? 'notStarted';
-            $counts[$status]++;
+            $counts[$status] = ($counts[$status] ?? 0) + 1;
 
             $students[] = [
                 'id' => $student->user_id,
@@ -382,10 +414,15 @@ class TeacherController extends Controller
             ];
         }
 
-        $totalStudents = User::where('role', 'student')->count();
+        $totalStudents = $this->studentsQuery()->count();
+        $studentIds = $allStudents->pluck('user_id')->all();
 
         $baseQuery = fn ($orderBy) => StudentProfile::join('users', 'users.id', '=', 'students.user_id')
             ->where('users.role', 'student')
+            ->where(function($q) use ($teacherId, $singleTeacher){
+                $q->where('students.teacher_id', $teacherId);
+                if ($singleTeacher) $q->orWhereNull('students.teacher_id');
+            })
             ->orderByRaw($orderBy)
             ->limit(10)
             ->select('users.name', 'students.section', 'students.points', 'students.wordBlastAcc', 'students.storyQuestAcc')
@@ -407,20 +444,10 @@ class TeacherController extends Controller
             'sectionPerformance' => $sectionPerformance->toArray(),
             'students' => $students,
             'chartCounts' => $counts,
-            // Class-wide scope of the hardest-module metric. liveStats() reuses
-            // this method through liveJson()'s ...$payload spread, so the 10s
-            // poll ships these three keys for free — no hook or route change.
-            // No cutoff is applied here on purpose: this is a live pre-deadline
-            // view, and past the deadline the poll is already off
-            // (Dashboard.jsx deadlineClosed) because updateMastery() stops
-            // writing counters.
-            'hardestWordModule' => StudentWordMastery::hardestModule(),
-            'hardestParagraphModule' => StudentParagraphMastery::hardestModule(),
-            'hardestWord' => StudentWordMastery::hardestWord(),
-            ];
-        };
-
-        return $compute();
+            'hardestWordModule' => StudentWordMastery::hardestModule($studentIds),
+            'hardestParagraphModule' => StudentParagraphMastery::hardestModule($studentIds),
+            'hardestWord' => StudentWordMastery::hardestWord($studentIds),
+        ];
     }
 
     private function pinIsTaken(string $pin, ?string $name = null, ?int $ignoreId = null): bool
@@ -435,16 +462,31 @@ class TeacherController extends Controller
             ->contains(fn (User $user) => Hash::check($pin, $user->pin));
     }
 
+    private function normalizedName(string $name): string
+    {
+        return strtolower(preg_replace('/\s+/u', ' ', trim($name)) ?? trim($name));
+    }
+
+    private function studentNameTaken(string $name, ?int $ignoreId = null): bool
+    {
+        $needle = $this->normalizedName($name);
+
+        return User::where('role', 'student')
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->get(['id', 'name'])
+            ->contains(fn (User $user) => $this->normalizedName($user->name) === $needle);
+    }
+
     public function show($studentId)
     {
-        $user = User::with(['student'])->where('role', 'student')->findOrFail($studentId);
+        $user = $this->ownedStudentOrFail($studentId);
 
-        $cutoff = $this->reportService->cutoff();
+        $cutoff = $this->reportService->cutoff($this->teacherId());
 
         return Inertia::render('Teacher/StudentDetails', [
             'data' => array_merge($user->toArray(), [
-                'readCurriculum' => WordModule::curriculumForUser($studentId, $cutoff),
-                'speakCurriculum' => ParagraphModule::curriculumForUser($studentId, $cutoff),
+                'readCurriculum' => WordModule::curriculumForUser($studentId, $cutoff, $this->teacherId()),
+                'speakCurriculum' => ParagraphModule::curriculumForUser($studentId, $cutoff, $this->teacherId()),
                 'latestBadge' => $this->reportService->latestBadge($studentId),
             ]),
         ]);
@@ -462,6 +504,10 @@ class TeacherController extends Controller
             'gender' => 'nullable|in:male,female',
             'parent_email' => 'nullable|email|max:255',
         ]);
+
+        if ($this->studentNameTaken($request->fullName)) {
+            throw ValidationException::withMessages(['fullName' => 'A student with this name already exists.']);
+        }
 
         if ($this->pinIsTaken($request->pin, $request->fullName)) {
             throw ValidationException::withMessages(['pin' => 'This PIN is already in use by another student.']);
@@ -506,6 +552,7 @@ class TeacherController extends Controller
         // Rule::unique can't see sibling rows in the same request. Catch
         // intra-batch duplicates before any write — the batch is all-or-nothing.
         $seen = [];
+        $seenNames = [];
         foreach ($validated['students'] as $i => $row) {
             $id = strtolower($row['studentID']);
             if (isset($seen[$id])) {
@@ -514,6 +561,19 @@ class TeacherController extends Controller
                 ]);
             }
             $seen[$id] = true;
+
+            $nameKey = $this->normalizedName($row['fullName']);
+            if (isset($seenNames[$nameKey])) {
+                throw ValidationException::withMessages([
+                    "students.$i.fullName" => "\"{$row['fullName']}\" appears twice in this list.",
+                ]);
+            }
+            if ($this->studentNameTaken($row['fullName'])) {
+                throw ValidationException::withMessages([
+                    "students.$i.fullName" => 'A student with this name already exists.',
+                ]);
+            }
+            $seenNames[$nameKey] = true;
         }
 
         DB::transaction(function () use ($validated) {
@@ -530,7 +590,7 @@ class TeacherController extends Controller
         $parentEmail = trim((string) ($row['parent_email'] ?? ''));
 
         return [
-            'fullName' => trim((string) ($row['fullName'] ?? '')),
+            'fullName' => preg_replace('/\s+/u', ' ', trim((string) ($row['fullName'] ?? ''))) ?? trim((string) ($row['fullName'] ?? '')),
             'studentID' => trim((string) ($row['studentID'] ?? '')),
             'section' => trim((string) ($row['section'] ?? '')),
             'pin' => (string) ($row['pin'] ?? ''),
@@ -555,6 +615,7 @@ class TeacherController extends Controller
         };
 
         $student->student()->create([
+            'teacher_id' => $this->teacherId(),
             'points' => 0,
             'avatar' => $defaultAvatar,
             'read_progress' => 0,
@@ -574,7 +635,12 @@ class TeacherController extends Controller
 
     public function wordModules()
     {
-        $modules = WordModule::with('words')->get();
+        $teacherId = $this->teacherId();
+        $modules = WordModule::with('words')->where(function($q) use ($teacherId){
+            $q->where('teacher_id', $teacherId)->orWhere(function($q2) use ($teacherId){
+                $q2->whereNull('teacher_id')->whereRaw('? = (select min(id) from users where role = ?)', [$teacherId, 'teacher']);
+            });
+        })->get();
 
         // ponytail: one batched exists-check — was one query per module.
         $allWordIds = $modules->flatMap(fn ($module) => $module->words->pluck('id'))->unique()->values();
@@ -622,7 +688,7 @@ class TeacherController extends Controller
 
     public function updateWordModule(Request $request)
     {
-        if ($this->reportService->cutoff()) {
+        if ($this->reportService->cutoff($this->teacherId())) {
             return redirect()->back()->with('error', 'Cannot edit modules after the report deadline.');
         }
 
@@ -660,11 +726,19 @@ class TeacherController extends Controller
             ]);
         }
 
-        // Tutorial words are included automatically: the tutorial is a
-        // WordModule with level = 0, so its words live in the same table.
-        $currentModuleId = WordModule::where('level', $request->level)->value('id');
+        $teacherId = $this->teacherId();
+        $currentModuleId = WordModule::where('level', $request->level)->where(function($q) use ($teacherId){
+            $q->where('teacher_id', $teacherId)->orWhere(function($q2) use ($teacherId){
+                $q2->whereNull('teacher_id')->whereRaw('? = (select min(id) from users where role = ?)', [$teacherId, 'teacher']);
+            });
+        })->value('id');
         $taken = DB::table('words')
             ->join('word_modules', 'words.word_module_id', '=', 'word_modules.id')
+            ->where(function($q) use ($teacherId){
+                $q->where('word_modules.teacher_id', $teacherId)->orWhere(function($q2) use ($teacherId){
+                    $q2->whereNull('word_modules.teacher_id')->whereRaw('? = (select min(id) from users where role = ?)', [$teacherId, 'teacher']);
+                });
+            })
             ->when($currentModuleId, fn ($q) => $q->where('words.word_module_id', '!=', $currentModuleId))
             ->get()
             ->mapWithKeys(fn ($row) => [strtolower($row->word) => $row->level]);
@@ -682,7 +756,11 @@ class TeacherController extends Controller
         // also covers a raw PUT or a stale page. `force` is the deliberate
         // escape hatch for a locked module and is NOT exposed by any UI: it
         // exists so a module with student data is never destroyed by accident.
-        $existingModule = WordModule::where('level', $request->level)->first();
+        $existingModule = WordModule::where('level', $request->level)->where(function($q) use ($teacherId){
+            $q->where('teacher_id', $teacherId)->orWhere(function($q2) use ($teacherId){
+                $q2->whereNull('teacher_id')->whereRaw('? = (select min(id) from users where role = ?)', [$teacherId, 'teacher']);
+            });
+        })->first();
         if ($existingModule && ! $request->boolean('force')) {
             $existingWords = $existingModule->words()->get(['id', 'word']);
             $unchanged = $existingModule->title === $request->title
@@ -701,7 +779,7 @@ class TeacherController extends Controller
             }
         }
 
-        WordModule::saveWithWords($request->all());
+        WordModule::saveWithWords(array_merge($request->all(), ['teacher_id' => $this->teacherId()]));
 
         return redirect()->back()->with('success', 'Word Blast module saved.');
     }
@@ -711,7 +789,12 @@ class TeacherController extends Controller
         // with('words') is load-bearing twice: the has_progress exists-check below
         // needs the ids, and it also kills the N+1 the `total_score` accessor
         // caused on ParagraphModule::all() (it fell back to words()->count()).
-        $modules = ParagraphModule::with('words')->get();
+        $teacherId = $this->teacherId();
+        $modules = ParagraphModule::with('words')->where(function($q) use ($teacherId){
+            $q->where('teacher_id', $teacherId)->orWhere(function($q2) use ($teacherId){
+                $q2->whereNull('teacher_id')->whereRaw('? = (select min(id) from users where role = ?)', [$teacherId, 'teacher']);
+            });
+        })->get();
 
         // Same batched exists-check as wordModules() — one query for the whole
         // page, not one per module. Story Quest needs this at least as much as
@@ -748,7 +831,8 @@ class TeacherController extends Controller
 
     public function updateParagraphModule(Request $request)
     {
-        if ($this->reportService->cutoff()) {
+        $teacherId = $this->teacherId();
+        if ($this->reportService->cutoff($teacherId)) {
             return redirect()->back()->with('error', 'Cannot edit modules after the report deadline.');
         }
 
@@ -766,7 +850,11 @@ class TeacherController extends Controller
         // enforcement. This one matters more: saveWithContent() DERIVES the word
         // rows from the free-text content, so an edit also moves totalPossible
         // and orphans every paragraph_word_id a live round is still holding.
-        $existingModule = ParagraphModule::where('level', $request->level)->first();
+        $existingModule = ParagraphModule::where('level', $request->level)->where(function($q) use ($teacherId){
+            $q->where('teacher_id', $teacherId)->orWhere(function($q2) use ($teacherId){
+                $q2->whereNull('teacher_id')->whereRaw('? = (select min(id) from users where role = ?)', [$teacherId, 'teacher']);
+            });
+        })->first();
         if ($existingModule && ! $request->boolean('force')) {
             $existingWords = $existingModule->words()->get(['id', 'word']);
             $derived = preg_split('/\s+/', trim($request->content), -1, PREG_SPLIT_NO_EMPTY);
@@ -785,7 +873,7 @@ class TeacherController extends Controller
             }
         }
 
-        ParagraphModule::saveWithContent($request->all());
+        ParagraphModule::saveWithContent(array_merge($request->all(), ['teacher_id' => $this->teacherId()]));
 
         return redirect()->back()->with('success', 'Story Quest module saved.');
     }
@@ -806,8 +894,14 @@ class TeacherController extends Controller
         $section = $request->input('section', '');
         $search = $request->input('search', '');
 
+        $teacherId = $this->teacherId();
+        $singleTeacher = User::where('role', 'teacher')->count() <= 1;
         $allStudents = StudentProfile::join('users', 'users.id', '=', 'students.user_id')
             ->where('users.role', 'student')
+            ->where(function ($q) use ($teacherId, $singleTeacher) {
+                $q->where('students.teacher_id', $teacherId);
+                if ($singleTeacher) $q->orWhereNull('students.teacher_id');
+            })
             ->select('students.user_id', 'users.name', 'users.student_id', 'students.section', 'students.points', 'students.wordBlastAcc', 'students.storyQuestAcc', 'students.avatar', 'students.read_level', 'students.speak_level', 'students.status')
             ->get()->map(function ($s) {
                 $fa = ($s->wordBlastAcc ?? 0) == 0 || ($s->storyQuestAcc ?? 0) == 0 ? null : (int) round(($s->wordBlastAcc + $s->storyQuestAcc) / 2);
@@ -822,7 +916,7 @@ class TeacherController extends Controller
         } if ($search) {
             $students = $students->filter(fn ($s) => str_contains(strtolower($s['name']), strtolower($search)));
         }
-        $isDeadlineClosed = (bool) $this->reportService->deadline()?->isPast();
+        $isDeadlineClosed = (bool) $this->reportService->deadline($this->teacherId())?->isPast();
 
         return [
             'leaderboard' => ['points' => $students->sortByDesc('points')->values()->toArray(), 'wordBlast' => $students->sortByDesc('wordBlastAcc')->values()->toArray(), 'storyQuest' => $students->sortByDesc('storyQuestAcc')->values()->toArray()],
@@ -848,9 +942,11 @@ class TeacherController extends Controller
         $section = $request->input('section', '');
         $search = $request->input('search', '');
 
-        $totalStudents = User::where('role', 'student')->count();
+        $totalStudents = $this->studentsQuery()->count();
+        $studentIds = (clone $this->studentsQuery())->pluck('users.id');
 
-        $badges = Badges::withCount('users')->get()->map(fn ($b) => [
+        $badges = Badges::withCount(['users' => fn ($q) => $q->whereIn('users.id', $studentIds)])
+            ->get()->map(fn ($b) => [
             'id' => $b->id,
             'name' => $b->name,
             'slug' => $b->slug,
@@ -859,7 +955,7 @@ class TeacherController extends Controller
             'earned_count' => $b->users_count,
         ]);
 
-        $students = User::where('role', 'student')
+        $students = $this->studentsQuery()
             ->with([
                 'student',
                 'badges' => fn ($q) => $q
@@ -902,7 +998,7 @@ class TeacherController extends Controller
         $mostEarnedBadge = $badges->where('earned_count', '>=', 2)->sortByDesc('earned_count')->first();
         $sections = $this->sectionList()->toArray();
 
-        $isDeadlineClosed = (bool) $this->reportService->deadline()?->isPast();
+        $isDeadlineClosed = (bool) $this->reportService->deadline($this->teacherId())?->isPast();
 
         return [
             'badges' => $badges->toArray(),
@@ -919,7 +1015,7 @@ class TeacherController extends Controller
 
     public function updateStudent(Request $request, $id)
     {
-        $user = User::where('role', 'student')->findOrFail($id);
+        $user = $this->ownedStudentOrFail($id);
 
         $request->merge($this->normalizeStudentRow($request->all()));
 
@@ -930,6 +1026,10 @@ class TeacherController extends Controller
             'parent_email' => 'nullable|email',
             'pin' => 'nullable|digits:4',
         ]);
+
+        if ($this->studentNameTaken($request->fullName, $user->id)) {
+            throw ValidationException::withMessages(['fullName' => 'A student with this name already exists.']);
+        }
 
         $pin = $request->pin;
         $updateData = [
@@ -971,7 +1071,7 @@ class TeacherController extends Controller
 
     public function destroy($id)
     {
-        $user = User::where('role', 'student')->findOrFail($id);
+        $user = $this->ownedStudentOrFail($id);
 
         DB::transaction(function () use ($user) {
             StudentWordProgress::where('user_id', $user->id)->delete();
@@ -994,15 +1094,20 @@ class TeacherController extends Controller
 
     public function updateSender(Request $request)
     {
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email', ''))),
+            'name' => trim((string) $request->input('name', '')),
+        ]);
+
         $request->validate([
-            'email' => 'required|email|max:255',
+            'email' => 'required|email|max:255|unique:users,email,' . $request->user()->id,
             'name' => 'required|string|max:255',
         ]);
 
         $user = $request->user();
         $user->update([
-            'email' => strtolower(trim($request->email)),
-            'name' => trim($request->name),
+            'email' => $request->email,
+            'name' => $request->name,
         ]);
 
         return redirect()->back()->with('success', 'Sender identity updated.');

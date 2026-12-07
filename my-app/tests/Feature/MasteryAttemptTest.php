@@ -269,7 +269,10 @@ class MasteryAttemptTest extends TestCase
 
     public function test_student_details_word_stats_include_unseen_words_at_zero(): void
     {
-        $module = WordModule::create(['level' => 1, 'title' => 'Level 1']);
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $this->student->student->update(['teacher_id' => $teacher->id]);
+
+        $module = WordModule::create(['level' => 1, 'title' => 'Level 1', 'teacher_id' => $teacher->id]);
         $cat = Word::create(['word_module_id' => $module->id, 'word' => 'CAT', 'position' => 1]);
         $dog = Word::create(['word_module_id' => $module->id, 'word' => 'DOG', 'position' => 2]);
         Word::create(['word_module_id' => $module->id, 'word' => 'BIRD', 'position' => 3]);
@@ -280,7 +283,6 @@ class MasteryAttemptTest extends TestCase
         $this->postWordMastery($cat, 'mastered');
         $this->postWordMastery($dog, 'training');
 
-        $teacher = User::factory()->create(['role' => 'teacher']);
         $this->actingAs($teacher, 'web')
             ->get(route('teacher.studentDetails.show', $this->student))
             ->assertInertia(fn (Assert $page) => $page
@@ -374,6 +376,43 @@ class MasteryAttemptTest extends TestCase
 
         $this->assertDatabaseMissing('student_paragraph_mastery', [
             'user_id' => $this->student->id,
+        ]);
+    }
+
+    public function test_owned_student_cannot_write_mastery_for_null_owned_non_tutorial_word(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $this->student->student->update(['teacher_id' => $teacher->id]);
+
+        $module = WordModule::create(['level' => 1, 'title' => 'Stray', 'is_tutorial' => false, 'teacher_id' => null]);
+        $word = Word::create(['word_module_id' => $module->id, 'word' => 'STRAY', 'position' => 1]);
+
+        $this->actingAs($this->student, 'web')
+            ->postJson('/student/updateWordMastery', ['word_id' => $word->id, 'status' => 'training'])
+            ->assertStatus(404);
+
+        $this->assertDatabaseMissing('student_word_mastery', [
+            'user_id' => $this->student->id,
+            'word_id' => $word->id,
+        ]);
+    }
+
+    public function test_owned_student_can_write_mastery_for_global_tutorial_word(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $this->student->student->update(['teacher_id' => $teacher->id]);
+
+        $module = WordModule::create(['level' => 0, 'title' => 'Tutorial', 'is_tutorial' => true, 'teacher_id' => null]);
+        $word = Word::create(['word_module_id' => $module->id, 'word' => 'TUT', 'position' => 1]);
+
+        $this->actingAs($this->student, 'web')
+            ->post('/student/updateWordMastery', ['word_id' => $word->id, 'status' => 'training'])
+            ->assertStatus(204);
+
+        $this->assertDatabaseHas('student_word_mastery', [
+            'user_id' => $this->student->id,
+            'word_id' => $word->id,
+            'status' => 'training',
         ]);
     }
 }

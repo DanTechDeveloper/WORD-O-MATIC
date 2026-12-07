@@ -8,7 +8,7 @@ export default function TeacherLogin() {
     const [showPassword, setShowPassword] = useState(false);
 
     const { data, setData, post, processing, errors, reset } = useForm({
-        username: "",
+        email: "",
         password: "",
     });
 
@@ -39,39 +39,39 @@ export default function TeacherLogin() {
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="space-y-2">
                             <label
-                                htmlFor="username"
+                                htmlFor="email"
                                 className="text-sm font-black uppercase tracking-widest text-on-surface-variant ml-2"
                             >
-                                Username:
+                                Email:
                             </label>
                             <input
-                                id="username"
-                                name="username"
-                                type="text"
+                                id="email"
+                                name="email"
+                                type="email"
                                 autoFocus
-                                autoComplete="username"
+                                autoComplete="email"
                                 aria-invalid={
-                                    errors.username ? "true" : undefined
+                                    errors.email ? "true" : undefined
                                 }
                                 aria-describedby={
-                                    errors.username
-                                        ? "username-error"
+                                    errors.email
+                                        ? "email-error"
                                         : undefined
                                 }
                                 className="w-full p-5 bg-surface-container-lowest border-4 border-outline rounded-2xl tactile-input text-on-surface font-bold focus:border-accent outline-none transition-colors placeholder:text-on-surface-variant/70"
-                                placeholder="Admin/Staff ID..."
-                                value={data.username}
+                                placeholder="teacher@example.com"
+                                value={data.email}
                                 onChange={(e) =>
-                                    setData("username", e.target.value)
+                                    setData("email", e.target.value)
                                 }
                             />
-                            {errors.username && (
+                            {errors.email && (
                                 <p
-                                    id="username-error"
+                                    id="email-error"
                                     aria-live="polite"
                                     className="text-error text-xs font-black uppercase ml-2"
                                 >
-                                    {errors.username}
+                                    {errors.email}
                                 </p>
                             )}
                         </div>
@@ -140,6 +140,17 @@ export default function TeacherLogin() {
                     </form>
 
                     <footer className="mt-8 text-center space-y-3">
+                        <p className="text-on-surface-variant text-sm font-bold">
+                            No account?{" "}
+                            <Link href="/teacher/register" className={`text-accent underline underline-offset-4 ${focusRing} rounded`}>
+                                Register
+                            </Link>
+                        </p>
+                        <p className="text-on-surface-variant text-sm font-bold">
+                            <Link href="/teacher/forgot-password" className={`text-accent underline underline-offset-4 ${focusRing} rounded`}>
+                                Forgot password?
+                            </Link>
+                        </p>
                         <p className="text-on-surface-variant text-sm font-bold">
                             Trouble logging in? Contact your administrator.
                         </p>

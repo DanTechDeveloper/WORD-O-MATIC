@@ -290,10 +290,13 @@ class BadgeService
 
     public function calculateModuleCompletion(User $user, string $type): float
     {
+        $teacherId = $user->student?->teacher_id;
+
         if ($type === 'paragraph') {
             // Sentence-based for Story Quest — aligns badge `story-finisher` with teacher
             // reporting `sentenceCurriculumPercent` (20 sents, 2/level uniform). Word Blast stays word-based.
-            $curriculum = ParagraphModule::curriculumForUser($user->id);
+            // Scoped to the student's own teacher curriculum (badges are unified, progress is not).
+            $curriculum = ParagraphModule::curriculumForUser($user->id, null, $teacherId);
             $mastered = 0;
             $total = 0;
             foreach ($curriculum as $level) {
@@ -309,11 +312,19 @@ class BadgeService
         $total = (int) DB::table('words')
             ->join('word_modules', 'words.word_module_id', '=', 'word_modules.id')
             ->where('word_modules.is_tutorial', false)
+            ->where(function ($q) use ($teacherId) {
+                $teacherId ? $q->where('word_modules.teacher_id', $teacherId) : $q->whereNull('word_modules.teacher_id');
+            })
             ->count();
         if ($total === 0) return 0;
-        $earned = StudentWordProgress::where('user_id', $user->id)
-            ->when($tutWordId, fn ($q) => $q->where('word_module_id', '!=', $tutWordId))
-            ->sum('words_smashed');
+        $earned = (int) StudentWordProgress::where('student_word_progress.user_id', $user->id)
+            ->join('word_modules', 'student_word_progress.word_module_id', '=', 'word_modules.id')
+            ->where('word_modules.is_tutorial', false)
+            ->where(function ($q) use ($teacherId) {
+                $teacherId ? $q->where('word_modules.teacher_id', $teacherId) : $q->whereNull('word_modules.teacher_id');
+            })
+            ->when($tutWordId, fn ($q) => $q->where('student_word_progress.word_module_id', '!=', $tutWordId))
+            ->sum('student_word_progress.words_smashed');
         return (int) round(min(100, ($earned / $total) * 100));
     }
 

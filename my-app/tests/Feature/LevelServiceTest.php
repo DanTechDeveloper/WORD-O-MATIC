@@ -352,4 +352,61 @@ class LevelServiceTest extends TestCase
 
         $this->assertTrue($this->levelService->isModuleAccessible($this->student->id, $tutorial->id, 'paragraph'));
     }
+
+    public function test_levels_only_include_the_students_own_teachers_word_modules(): void
+    {
+        $teacherA = User::factory()->create(['role' => 'teacher']);
+        $teacherB = User::factory()->create(['role' => 'teacher']);
+        $this->student->student()->create(['teacher_id' => $teacherA->id]);
+
+        foreach (range(1, 2) as $level) {
+            WordModule::create(['level' => $level, 'title' => "A$level", 'teacher_id' => $teacherA->id]);
+        }
+        foreach (range(1, 3) as $level) {
+            WordModule::create(['level' => $level, 'title' => "B$level", 'teacher_id' => $teacherB->id]);
+        }
+
+        $statuses = $this->levelService->getWordModuleStatuses($this->student->id);
+
+        $this->assertSame([1, 2], $statuses->pluck('level')->all());
+        $this->assertSame(['current', 'locked'], $statuses->pluck('status')->all());
+    }
+
+    public function test_levels_only_include_the_students_own_teachers_paragraph_modules(): void
+    {
+        $teacherA = User::factory()->create(['role' => 'teacher']);
+        $teacherB = User::factory()->create(['role' => 'teacher']);
+        $this->student->student()->create(['teacher_id' => $teacherA->id]);
+
+        ParagraphModule::create(['level' => 1, 'title' => 'A1', 'content' => 'a', 'teacher_id' => $teacherA->id]);
+        ParagraphModule::create(['level' => 2, 'title' => 'B1', 'content' => 'b', 'teacher_id' => $teacherB->id]);
+
+        $statuses = $this->levelService->getSpeakModuleStatuses($this->student->id);
+
+        $this->assertCount(1, $statuses);
+        $this->assertSame('A1', $statuses[0]['title']);
+    }
+
+    public function test_legacy_student_without_teacher_only_sees_unowned_modules(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $legacy = WordModule::create(['level' => 1, 'title' => 'Legacy']);
+        WordModule::create(['level' => 2, 'title' => 'Owned', 'teacher_id' => $teacher->id]);
+
+        $statuses = $this->levelService->getWordModuleStatuses($this->student->id);
+
+        $this->assertCount(1, $statuses);
+        $this->assertSame($legacy->id, $statuses[0]['id']);
+    }
+
+    public function test_is_module_accessible_rejects_another_teachers_module(): void
+    {
+        $teacherA = User::factory()->create(['role' => 'teacher']);
+        $teacherB = User::factory()->create(['role' => 'teacher']);
+        $this->student->student()->create(['teacher_id' => $teacherA->id]);
+
+        $foreign = WordModule::create(['level' => 1, 'title' => 'B1', 'teacher_id' => $teacherB->id]);
+
+        $this->assertFalse($this->levelService->isModuleAccessible($this->student->id, $foreign->id, 'word'));
+    }
 }

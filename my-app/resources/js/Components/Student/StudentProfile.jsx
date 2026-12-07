@@ -32,6 +32,11 @@ export default function StudentProfile({ disableNav }) {
                                 {auth?.user?.student?.points ?? 0}
                             </span>
                         </span>
+                        {auth?.user?.student?.section && (
+                            <span className="text-on-surface-variant truncate">
+                                {auth.user.student.section}
+                            </span>
+                        )}
                     </div>
                 </div>
             </div>

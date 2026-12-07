@@ -14,6 +14,7 @@ class StudentProfileFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
+            'teacher_id' => User::where('role', 'teacher')->value('id'),
             'section' => fake()->randomElement(['Sector 7-G', 'Sector Alpha', 'Sector Bravo']),
             'avatar' => '/images/avatars/juan/head.png',
             'wordBlastAcc' => 0,

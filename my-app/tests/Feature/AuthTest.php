@@ -17,37 +17,48 @@ class AuthTest extends TestCase
     {
         // Arrange: gumawa ng teacher account
         User::factory()->create([
-            'username' => 'admin',
+            'email' => 'admin@example.com',
             'password' => 'password',
             'role' => 'teacher',
         ]);
 
-        // Act: i-submit ang login form
+        // Act: i-submit ang login form — email is normalized before lookup
         $response = $this->post('/teacher/login', [
-            'username' => 'admin',
+            'email' => 'ADMIN@Example.com',
             'password' => 'password',
         ]);
 
         // Assert: na-redirect sa dashboard at naka-login
         $response->assertRedirect(route('teacher.dashboard'));
+        $response->assertSessionHas('success', 'Logged in successfully.');
         $this->assertAuthenticated();
     }
 
     public function test_teacher_login_fails_with_wrong_password(): void
     {
         User::factory()->create([
-            'username' => 'admin',
+            'email' => 'admin@example.com',
             'password' => 'password',
             'role' => 'teacher',
         ]);
 
         $response = $this->post('/teacher/login', [
-            'username' => 'admin',
+            'email' => 'admin@example.com',
             'password' => 'wrongpass',
         ]);
 
         // Dapat hindi na-authenticate at may error
-        $response->assertSessionHasErrors('username');
+        $response->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_teacher_logout_redirects_to_teacher_login(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+
+        $this->actingAs($teacher)->post('/logout')
+            ->assertRedirect(route('teacher.login'));
+
         $this->assertGuest();
     }
 
@@ -94,6 +105,16 @@ class AuthTest extends TestCase
 
         // Walang avatar → onboarding muna
         $response->assertRedirect(route('student.splashScreen'));
+    }
+
+    public function test_student_logout_redirects_to_homepage(): void
+    {
+        $student = User::factory()->create(['role' => 'student']);
+
+        $this->actingAs($student)->post('/logout')
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
     }
 
     // ─── ROLE-BASED ACCESS ──────────────────────────────────────────

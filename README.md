@@ -141,8 +141,8 @@ php artisan migrate:fresh --seed
 
 | Account | Details |
 |:--------|:--------|
-| 👩‍🏫 **1 Teacher** | Username `admin` · Password `password` |
-| 🎓 **100 Students** | 3 sectors · randomized progress · varied statuses · sample gameplay history |
+| 👩‍🏫 **2 Teachers** | `teacher.a@example.test` / `TeacherA!123` · `teacher.b@example.test` / `TeacherB!123` |
+| 🎓 **100 Students** | 50 per teacher · Grade 3 - A/B/C · Grade 4 - A/B/C · randomized progress · sample gameplay history |
 
 </div>
 

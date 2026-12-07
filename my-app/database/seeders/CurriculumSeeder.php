@@ -48,11 +48,74 @@ class CurriculumSeeder extends Seeder
 
     public static function titles(): array
     {
+        return self::titlesA();
+    }
+
+    public static function titlesA(): array
+    {
         return [
             1 => 'Creature Calls', 2 => 'Pet Pals', 3 => 'Sky Watch',
             4 => 'Orchard Basket', 5 => 'Farm and Table', 6 => 'Around the House',
             7 => 'Kitchen Counter', 8 => "Let's Go", 9 => 'Action Time',
             10 => "Let's Move",
+        ];
+    }
+
+    // Template B (Grade 4 test/demo) — distinct per-teacher content for isolation
+    // testing. Same safe words as A but reassigned to different levels/titles and
+    // paired with different chapter text, so Teacher A and B do not share module
+    // content while staying within known-safe vocabulary. Swap with real Grade 4
+    // content later (must still pass CurriculumStrictTest rules).
+    public static function wordsByModuleB(): array
+    {
+        return [
+            1 => ['stop', 'jump', 'walk', 'stand', 'look', 'sing', 'open', 'close', 'push', 'pull'],
+            2 => ['apple', 'banana', 'grape', 'melon', 'lemon', 'plum', 'corn', 'milk', 'rice', 'cake'],
+            3 => ['lion', 'frog', 'fish', 'bird', 'duck', 'goat', 'wolf', 'deer', 'crab', 'shark'],
+            4 => ['desk', 'chair', 'table', 'door', 'window', 'shelf', 'chest', 'paper', 'shoe', 'shirt'],
+            5 => ['moon', 'storm', 'rain', 'snow', 'wind', 'cloud', 'fire', 'sunshine', 'breeze', 'frost'],
+            6 => ['bike', 'suitcase', 'train', 'truck', 'taxi', 'tractor', 'wagon', 'scooter', 'ladder', 'basket'],
+            7 => ['kitten', 'rabbit', 'bunny', 'pony', 'pigeon', 'turtle', 'hamster', 'monkey', 'mouse', 'hedgehog'],
+            8 => ['cheese', 'mango', 'honey', 'walnut', 'radish', 'meat', 'soup', 'biscuit', 'salt', 'seed'],
+            9 => ['jacket', 'plate', 'spoon', 'fork', 'knife', 'blanket', 'crayon', 'backpack', 'helmet', 'bottle'],
+            10 => ['drop', 'pick', 'swim', 'climb', 'trace', 'travel', 'dash', 'kneel', 'sketch', 'march'],
+        ];
+    }
+
+    public static function titlesB(): array
+    {
+        return [
+            1 => 'Move and Go', 2 => 'Fruit Basket', 3 => 'Animal World',
+            4 => 'Classroom Corner', 5 => 'Weather Watch', 6 => 'Travel Time',
+            7 => 'Tiny Pets', 8 => 'Food Table', 9 => 'Ready Bag',
+            10 => 'Action Trail',
+        ];
+    }
+
+    public static function paragraphsByLevelB(): array
+    {
+        return [
+            0 => 'The game can start. Now we play.',
+            1 => 'Stop and jump. Walk then stand.',
+            2 => 'Apple tastes sweet. Milk feels cold.',
+            3 => 'Fish swims fast. Bird sings loud.',
+            4 => 'Desk looks neat. Door stays open.',
+            5 => 'Rain falls down. Wind feels cool.',
+            6 => 'Bike rolls fast. Train moves on.',
+            7 => 'Rabbit hops away. Kitten sits still.',
+            8 => 'Mango tastes sweet. Soup feels warm.',
+            9 => 'Jacket feels warm. Spoon lifts soup.',
+            10 => 'Climb up high. March back home.',
+        ];
+    }
+
+    public static function paraTitlesB(): array
+    {
+        return [
+            1 => 'Chapter 1: Move It', 2 => 'Chapter 2: Tasty Snack', 3 => 'Chapter 3: Wild Pond',
+            4 => 'Chapter 4: Clean Room', 5 => 'Chapter 5: Rainy Day', 6 => 'Chapter 6: Fast Ride',
+            7 => 'Chapter 7: Pet Time', 8 => 'Chapter 8: Warm Food', 9 => 'Chapter 9: Ready Set',
+            10 => 'Chapter 10: Big Climb',
         ];
     }
 
@@ -127,10 +190,23 @@ class CurriculumSeeder extends Seeder
 
     public function run(): void
     {
-        $wordsByModule = self::wordsByModule();
-        $titles = self::titles();
-        $paragraphsByLevel = self::paragraphsByLevel();
-        $paraTitles = self::paraTitles();
+        $teachers = \App\Models\User::where('role', 'teacher')->orderBy('id')->pluck('id')->values()->all();
+        if (empty($teachers)) {
+            $this->seedForTeacher(null, 'A');
+            return;
+        }
+        $this->seedForTeacher($teachers[0], 'A');
+        if (isset($teachers[1])) {
+            $this->seedForTeacher($teachers[1], 'B');
+        }
+    }
+
+    public function seedForTeacher(?int $teacherId, string $template = 'A'): void
+    {
+        $wordsByModule = $template === 'B' ? self::wordsByModuleB() : self::wordsByModule();
+        $titles = $template === 'B' ? self::titlesB() : self::titlesA();
+        $paragraphsByLevel = $template === 'B' ? self::paragraphsByLevelB() : self::paragraphsByLevel();
+        $paraTitles = $template === 'B' ? self::paraTitlesB() : self::paraTitles();
 
         foreach (range(1, 10) as $level) {
             if ($level > 10) {
@@ -152,12 +228,14 @@ class CurriculumSeeder extends Seeder
             WordModule::saveWithWords([
                 'level' => $level,
                 'title' => $titles[$level],
+                'teacher_id' => $teacherId,
                 'words' => array_map(fn ($word) => ['word' => $word], $wordsByModule[$level]),
             ]);
 
             ParagraphModule::saveWithContent([
                 'level' => $level,
                 'title' => $paraTitles[$level],
+                'teacher_id' => $teacherId,
                 'content' => $paragraphsByLevel[$level],
             ]);
         }

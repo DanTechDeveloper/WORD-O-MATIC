@@ -24,7 +24,6 @@ class TeacherSettingsTest extends TestCase
             'role' => 'teacher',
             'email' => 'teacher@wordomatic.edu',
             'name' => 'Admin Teacher',
-            'username' => 'admin',
             'password' => bcrypt('password'),
         ]);
     }
@@ -75,6 +74,34 @@ class TeacherSettingsTest extends TestCase
             'name' => 'Admin',
         ]);
         $response->assertSessionHasErrors('email');
+    }
+
+    public function test_sender_rejects_email_already_used_by_another_teacher(): void
+    {
+        User::factory()->create(['role' => 'teacher', 'email' => 'taken@example.com']);
+
+        $this->actingAs($this->teacher);
+        $response = $this->put(route('teacher.settings.sender'), [
+            'email' => 'TAKEN@example.com',
+            'name' => 'Admin Teacher',
+        ]);
+
+        $response->assertSessionHasErrors('email');
+        $this->assertSame('teacher@wordomatic.edu', $this->teacher->refresh()->email);
+    }
+
+    public function test_sender_allows_keeping_own_email(): void
+    {
+        $this->actingAs($this->teacher);
+        $response = $this->put(route('teacher.settings.sender'), [
+            'email' => 'teacher@wordomatic.edu',
+            'name' => 'Renamed',
+        ]);
+
+        $response->assertRedirect()->assertSessionHas('success', 'Sender identity updated.');
+        $this->teacher->refresh();
+        $this->assertSame('teacher@wordomatic.edu', $this->teacher->email);
+        $this->assertSame('Renamed', $this->teacher->name);
     }
 
     // ── PASSWORD ─────────────────────────────────────────

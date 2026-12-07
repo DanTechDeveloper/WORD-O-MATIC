@@ -82,13 +82,13 @@ class StudentDetailsEdgeTest extends TestCase
      */
     private function paraLevel(int $level, string $content, array $words): ParagraphModule
     {
-        $module = ParagraphModule::create([
+        ParagraphModule::saveWithContent([
             'level' => $level,
             'title' => "Chapter {$level}",
             'content' => $content,
-            'is_tutorial' => false,
+            'teacher_id' => $this->teacher->id,
         ]);
-        ParagraphModule::saveWithContent(['level' => $level, 'title' => "Chapter {$level}", 'content' => $content]);
+        $module = ParagraphModule::where('level', $level)->where('teacher_id', $this->teacher->id)->firstOrFail();
 
         foreach ($words as $i => [$status, $fails]) {
             $word = ParagraphWord::where('paragraph_module_id', $module->id)->orderBy('position')->get()[$i];
@@ -233,7 +233,7 @@ class StudentDetailsEdgeTest extends TestCase
     {
         // buildLevels() has a fallback for legacy rows with no content.
         $this->student = $this->makeStudent();
-        $module = ParagraphModule::create(['level' => 1, 'title' => 'Legacy', 'content' => '', 'is_tutorial' => false]);
+        $module = ParagraphModule::create(['level' => 1, 'title' => 'Legacy', 'content' => '', 'is_tutorial' => false, 'teacher_id' => $this->teacher->id]);
         foreach (['cat', 'dog'] as $i => $text) {
             $w = ParagraphWord::create(['paragraph_module_id' => $module->id, 'word' => $text, 'position' => $i + 1]);
             $this->mastery(StudentParagraphMastery::class, $module, $w, 'mastered', 0);
@@ -251,7 +251,7 @@ class StudentDetailsEdgeTest extends TestCase
         // the sentence counts. Locked by AGENTS.md: the curriculum is levels 1-10.
         $this->student = $this->makeStudent();
         $tut = ParagraphModule::create(['level' => 0, 'title' => 'Tutorial', 'content' => 'A puppy naps.', 'is_tutorial' => true]);
-        ParagraphModule::saveWithContent(['level' => 0, 'title' => 'Tutorial', 'content' => 'A puppy naps.']);
+        ParagraphModule::saveWithContent(['level' => 0, 'title' => 'Tutorial', 'content' => 'A puppy naps.', 'teacher_id' => null]);
         $this->paraLevel(1, 'Milo sees a frog.', [['mastered', 0], ['mastered', 0], ['mastered', 0]]);
 
         $curriculum = $this->propsFor($this->student)['speakCurriculum'] ?? [];
@@ -267,11 +267,11 @@ class StudentDetailsEdgeTest extends TestCase
         // "A" mastered in Story Quest must not master it in Word Blast — separate
         // tables, and a bug here would silently rewrite the other game's zones.
         $this->student = $this->makeStudent();
-        $wordModule = WordModule::create(['level' => 1, 'title' => 'Phonics']);
         WordModule::saveWithWords([
-            'level' => 1, 'title' => 'Phonics',
+            'level' => 1, 'title' => 'Phonics', 'teacher_id' => $this->teacher->id,
             'words' => [['word' => 'crab'], ['word' => 'frog']],
         ]);
+        $wordModule = WordModule::where('level', 1)->where('teacher_id', $this->teacher->id)->firstOrFail();
         $crab = Word::where('word_module_id', $wordModule->id)->where('word', 'CRAB')->first();
         $this->mastery(StudentWordMastery::class, $wordModule, $crab, 'mastered', 0);
 

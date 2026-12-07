@@ -22,7 +22,7 @@
                                     </h1>
 
                                     <p style="color:#94a3b8;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin:0">
-                                        Sector {{ $data['section'] }} &bull; Student Progress Report
+                                        {{ $data['section'] }} &bull; Student Progress Report
                                     </p>
                                 </td>
 

@@ -14,7 +14,7 @@ class ParagraphModule extends Model
     use HasFactory;
 
     protected $fillable = [
-        'level', 'title', 'content', 'is_tutorial',
+        'level', 'title', 'content', 'is_tutorial', 'teacher_id',
     ];
 
     protected $appends = ['total_score'];
@@ -95,9 +95,17 @@ class ParagraphModule extends Model
         return $query;
     }
 
-    private static function modules(): Collection
+    private static function modules(?int $teacherId = null): Collection
     {
-        return self::with('words')->where('is_tutorial', false)->orderBy('level')->get();
+        return self::with('words')
+            ->where('is_tutorial', false)
+            ->where(function ($q) use ($teacherId) {
+                $teacherId
+                    ? $q->where('teacher_id', $teacherId)
+                    : $q->whereNull('teacher_id');
+            })
+            ->orderBy('level')
+            ->get();
     }
 
     // Sentence split for Story Quest — keeps gameplay word-step, teacher
@@ -206,9 +214,9 @@ class ParagraphModule extends Model
 
     // Batched multi-user read; projects one status out of buildLevels().
     // ponytail: modules hoisted — was re-fetched per user (N×2 queries).
-    private static function statusGroups(array $userIds, string $status, ?string $cutoff): Collection
+    private static function statusGroups(array $userIds, string $status, ?string $cutoff, ?int $teacherId = null): Collection
     {
-        $modules = self::modules();
+        $modules = self::modules($teacherId);
         $masteryByUser = self::masteryQuery($userIds, $cutoff)->get()->groupBy('user_id');
 
         return collect($userIds)->mapWithKeys(fn ($id) => [
@@ -219,14 +227,14 @@ class ParagraphModule extends Model
         ]);
     }
 
-    public static function curriculumForUser(int $userId, ?string $cutoff = null): array
+    public static function curriculumForUser(int $userId, ?string $cutoff = null, ?int $teacherId = null): array
     {
-        return self::curriculumForUsers([$userId], $cutoff)[$userId] ?? [];
+        return self::curriculumForUsers([$userId], $cutoff, $teacherId)[$userId] ?? [];
     }
 
-    public static function curriculumForUsers(array $userIds, ?string $cutoff = null): array
+    public static function curriculumForUsers(array $userIds, ?string $cutoff = null, ?int $teacherId = null): array
     {
-        $modules = self::modules();
+        $modules = self::modules($teacherId);
         $masteryByUser = self::masteryQuery($userIds, $cutoff)->get()->groupBy('user_id');
 
         return collect($userIds)->mapWithKeys(fn ($id) => [
@@ -236,13 +244,20 @@ class ParagraphModule extends Model
 
     public static function saveWithContent(array $data): void
     {
-        $module = self::updateOrCreate(
-            ['level' => $data['level']],
-            [
-                'title' => $data['title'],
-                'content' => $data['content'] ?? '',
-            ],
-        );
+        $teacherId = $data['teacher_id'] ?? null;
+        $module = self::where('level', $data['level'])
+            ->where(function ($q) use ($teacherId) {
+                if ($teacherId !== null) {
+                    $q->where('teacher_id', $teacherId)->orWhereNull('teacher_id');
+                } else {
+                    $q->whereNull('teacher_id');
+                }
+            })->first();
+        if ($module) {
+            $module->update(['title' => $data['title'], 'content' => $data['content'] ?? '', 'teacher_id' => $teacherId ?? $module->teacher_id]);
+        } else {
+            $module = self::create(['level' => $data['level'], 'teacher_id' => $teacherId, 'title' => $data['title'], 'content' => $data['content'] ?? '']);
+        }
 
         // ponytail: reuse by position — mirrors WordModule::saveWithWords, same
         // reason. The old words()->delete() + recreate gave every paragraph_word

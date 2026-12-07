@@ -49,7 +49,8 @@ export default function Reports({ grouped, flash, deadline, errors }) {
     };
 
     const toggleGroup = (students) => {
-        const ids = students.map((s) => s.id);
+        const ids = students.filter((s) => s.parent_email).map((s) => s.id);
+        if (ids.length === 0) return;
         const allSelected = ids.every((id) => selectedIds.has(id));
         setSelectedIds((prev) => {
             const next = new Set(prev);
@@ -326,8 +327,9 @@ export default function Reports({ grouped, flash, deadline, errors }) {
                     const cfg = STATUS_CONFIG[statusKey];
                     if (students.length === 0) return null;
 
-                    const allSelected = students.every((s) => selectedIds.has(s));
-                    const someSelected = students.some((s) => selectedIds.has(s));
+                    const sendableIds = students.filter((s) => s.parent_email).map((s) => s.id);
+                    const allSelected = sendableIds.length > 0 && sendableIds.every((id) => selectedIds.has(id));
+                    const someSelected = sendableIds.some((id) => selectedIds.has(id));
 
                     return (
                         <div
@@ -339,7 +341,7 @@ export default function Reports({ grouped, flash, deadline, errors }) {
                                     <input
                                         type="checkbox"
                                         checked={allSelected}
-                                        disabled={!isPastDeadline}
+                                        disabled={!isPastDeadline || sendableIds.length === 0}
                                         ref={(el) => {
                                             if (el) el.indeterminate = someSelected && !allSelected;
                                         }}
@@ -361,13 +363,13 @@ export default function Reports({ grouped, flash, deadline, errors }) {
                                     <div key={student.id}>
                                         <label
                                             className={`flex items-center gap-2 sm:gap-3 md:gap-4 px-3 sm:px-4 md:px-6 py-3 flex-wrap transition-colors ${
-                                                isPastDeadline ? "hover:bg-surface-container-high/50 cursor-pointer" : "cursor-default"
+                                                isPastDeadline && student.parent_email ? "hover:bg-surface-container-high/50 cursor-pointer" : "cursor-default"
                                             }`}
                                         >
                                             <input
                                                 type="checkbox"
                                                 checked={selectedIds.has(student.id)}
-                                                disabled={!isPastDeadline}
+                                                disabled={!isPastDeadline || !student.parent_email}
                                                 onChange={() => toggleStudent(student.id)}
                                                 className="w-5 h-5 rounded border-slate-600 bg-surface-container-high text-purple-500 focus:ring-purple-500 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                                             />

@@ -15,6 +15,7 @@ class StudentProfile extends Model
 
     protected $fillable = [
         'user_id',
+        'teacher_id',
         'points',
         'avatar',
         'read_progress',
@@ -59,6 +60,11 @@ class StudentProfile extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function teacher()
+    {
+        return $this->belongsTo(User::class, 'teacher_id');
     }
 
     public function wordProgress()

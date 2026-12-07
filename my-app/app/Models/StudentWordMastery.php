@@ -56,11 +56,12 @@ class StudentWordMastery extends Model
     // No HAVING attempts > 0 here on purpose: the SSOT skips zero, so the guard
     // exists in exactly one place instead of two that could drift.
 
-    public static function hardestModule(): ?array
+    public static function hardestModule(array $studentIds): ?array
     {
         $row = DB::table('student_word_mastery')
             ->join('words', 'words.id', '=', 'student_word_mastery.word_id')
             ->join('word_modules', 'word_modules.id', '=', 'words.word_module_id')
+            ->whereIn('student_word_mastery.user_id', $studentIds)
             ->where('word_modules.is_tutorial', false)
             ->where('student_word_mastery.status', 'training')
             ->groupBy('word_modules.id', 'word_modules.level', 'word_modules.title')
@@ -81,11 +82,12 @@ class StudentWordMastery extends Model
         ]);
     }
 
-    public static function hardestWord(): ?array
+    public static function hardestWord(array $studentIds): ?array
     {
         $row = DB::table('student_word_mastery')
             ->join('words', 'words.id', '=', 'student_word_mastery.word_id')
             ->join('word_modules', 'word_modules.id', '=', 'words.word_module_id')
+            ->whereIn('student_word_mastery.user_id', $studentIds)
             ->where('word_modules.is_tutorial', false)
             ->where('student_word_mastery.status', 'training')
             // Grouped by the word ROW, not the word string: the module editor

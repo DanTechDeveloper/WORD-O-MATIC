@@ -30,11 +30,12 @@ class StudentParagraphMastery extends Model
     // Story Quest twin of StudentWordMastery::hardestModule(). Same shape, same
     // delegation to the ProgressService::hardestFrom() SSOT, same is_tutorial
     // exclusion — read the note there before changing anything here.
-    public static function hardestModule(): ?array
+    public static function hardestModule(array $studentIds): ?array
     {
         $row = DB::table('student_paragraph_mastery')
             ->join('paragraph_words', 'paragraph_words.id', '=', 'student_paragraph_mastery.paragraph_word_id')
             ->join('paragraph_modules', 'paragraph_modules.id', '=', 'paragraph_words.paragraph_module_id')
+            ->whereIn('student_paragraph_mastery.user_id', $studentIds)
             ->where('paragraph_modules.is_tutorial', false)
             ->where('student_paragraph_mastery.status', 'training')
             ->groupBy('paragraph_modules.id', 'paragraph_modules.level', 'paragraph_modules.title')

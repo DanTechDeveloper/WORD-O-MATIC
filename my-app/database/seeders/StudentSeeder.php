@@ -20,6 +20,7 @@ class StudentSeeder extends Seeder
 {
     public function run(): void
     {
+        $teacherId = \App\Models\User::where('role', 'teacher')->orderBy('id')->value('id');
         // ponytail: idempotent — truncate student data so re-seed without fresh doesn't stack levels/points
         if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
             \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS=0');
@@ -35,8 +36,14 @@ class StudentSeeder extends Seeder
             \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS=1');
         }
 
-        $wordModules = WordModule::all()->keyBy('level');
-        $paragraphModules = ParagraphModule::all()->keyBy('level');
+        $wordModules = WordModule::where('teacher_id', $teacherId)->get()->keyBy('level');
+        $paragraphModules = ParagraphModule::where('teacher_id', $teacherId)->get()->keyBy('level');
+
+        // 50/50 demo split: odd-index students belong to the second teacher and
+        // their progress rows must reference THAT teacher's modules (Template B).
+        $teacherBId = User::where('role', 'teacher')->orderBy('id')->skip(1)->value('id');
+        $wordModulesB = $teacherBId ? WordModule::where('teacher_id', $teacherBId)->get()->keyBy('level') : collect();
+        $paragraphModulesB = $teacherBId ? ParagraphModule::where('teacher_id', $teacherBId)->get()->keyBy('level') : collect();
 
         $firstNames = [
             'Dan', 'Bianca', 'Carlos', 'Diana', 'Ethan', 'Fiona', 'Gian', 'Hannah',
@@ -54,7 +61,8 @@ class StudentSeeder extends Seeder
             'Dez', 'Echo', 'Gage', 'Haze',
         ];
 
-        $sections = ['Sector 7-G', 'Sector Alpha', 'Sector Bravo'];
+        $grade3Sections = ['Grade 3 - A', 'Grade 3 - B', 'Grade 3 - C'];
+        $grade4Sections = ['Grade 4 - A', 'Grade 4 - B', 'Grade 4 - C'];
         $avatarChars = ['juan', 'kyle', 'leo', 'sam', 'zoe', 'ana'];
 
         // Shuffle of a full range guarantees 100 unique random PINs (no collisions).
@@ -99,10 +107,17 @@ class StudentSeeder extends Seeder
             ]);
         };
 
-        for ($i = 0; $i < 100; $i++) {
-            $section = $sections[$i % 3];
+        // 94 demo students = 47 per teacher; the 3 perfect and 3 named Grade 4
+        // students bring each roster to exactly 50.
+        for ($i = 0; $i < 94; $i++) {
             $avatarChar = $avatarChars[$i % 6];
             $hasEmail = $i % 5 !== 0;
+            $ownerId = ($teacherBId && $i % 2 === 1) ? $teacherBId : $teacherId;
+            $section = ($ownerId === $teacherBId && $teacherBId)
+                ? $grade4Sections[$i % 3]
+                : $grade3Sections[$i % 3];
+            $ownerWordModules = $ownerId === $teacherBId ? $wordModulesB : $wordModules;
+            $ownerParagraphModules = $ownerId === $teacherBId ? $paragraphModulesB : $paragraphModules;
 
             $roll = $i % 10;
             if ($roll < 2) {
@@ -138,7 +153,7 @@ class StudentSeeder extends Seeder
             ]);
 
             for ($lvl = 1; $lvl <= $wLevels; $lvl++) {
-                $module = $wordModules[$lvl];
+                $module = $ownerWordModules[$lvl];
                 $totalPoints = $module->total_points;
                 $smashed = (int) round($totalPoints * $wAcc / 100);
 
@@ -161,7 +176,7 @@ class StudentSeeder extends Seeder
             }
 
             for ($lvl = 1; $lvl <= $sLevels; $lvl++) {
-                $module = $paragraphModules[$lvl];
+                $module = $ownerParagraphModules[$lvl];
                 $totalScore = $module->total_score;
                 $smashed = (int) round($totalScore * $sAcc / 100);
 
@@ -221,6 +236,7 @@ class StudentSeeder extends Seeder
             $status = ProgressService::classify($wAcc, $sAcc, $hasWordProgress, $hasParaProgress);
 
             $user->student()->create([
+                'teacher_id' => $ownerId,
                 'points' => $totalWordsSmashed,
                 'avatar' => "/images/avatars/{$avatarChar}/head.png",
                 'gender' => $i % 2 === 0 ? 'male' : 'female',
@@ -249,9 +265,9 @@ class StudentSeeder extends Seeder
         // this to 10 without re-checking the editor lock.
         $perfectThrough = 8;
         $perfectStudents = [
-            ['name' => 'Astra Perfect', 'student_id' => 'STU-101', 'section' => 'Sector 7-G', 'avatarChar' => 'ana', 'gender' => 'female'],
-            ['name' => 'Nova Stellar', 'student_id' => 'STU-102', 'section' => 'Sector Alpha', 'avatarChar' => 'leo', 'gender' => 'male'],
-            ['name' => 'Stellar Apex', 'student_id' => 'STU-103', 'section' => 'Sector Bravo', 'avatarChar' => 'zoe', 'gender' => 'female'],
+            ['name' => 'Astra Perfect', 'student_id' => 'STU-101', 'section' => 'Grade 3 - A', 'avatarChar' => 'ana', 'gender' => 'female'],
+            ['name' => 'Nova Stellar', 'student_id' => 'STU-102', 'section' => 'Grade 3 - B', 'avatarChar' => 'leo', 'gender' => 'male'],
+            ['name' => 'Stellar Apex', 'student_id' => 'STU-103', 'section' => 'Grade 3 - C', 'avatarChar' => 'zoe', 'gender' => 'female'],
         ];
         foreach ($perfectStudents as $idx => $p) {
             $user = User::create([
@@ -336,6 +352,7 @@ class StudentSeeder extends Seeder
                 $logSession($user, $module->id, 'paragraph', ParagraphWord::where('paragraph_module_id', $module->id)->count(), 100);
             }
             $user->student()->create([
+                'teacher_id' => $teacherId,
                 'points' => $totalWordsSmashed,
                 'avatar' => "/images/avatars/{$p['avatarChar']}/head.png",
                 'gender' => $p['gender'],
@@ -351,7 +368,38 @@ class StudentSeeder extends Seeder
                 'parent_email' => "parent.".strtolower(str_replace(' ', '', $p['student_id']))."@email.com",
                 'tutorial_completed_at' => now(),
             ]);
-            app(BadgeService::class)->checkAllEligibleBadges($user);
+            app(\App\Services\BadgeService::class)->checkAllEligibleBadges($user);
+        }
+
+        // Teacher B (Grade 4 test template) — small demo batch to prove isolation.
+        if ($teacherBId) {
+            $bStudents = [
+                ['student_id' => 'G4-001', 'name' => 'Liam GradeFour', 'section' => 'Grade 4 - A', 'gender' => 'male', 'avatarChar' => 'leo', 'wordBlastAcc' => 78, 'storyQuestAcc' => 72, 'status' => 'onTrack'],
+                ['student_id' => 'G4-002', 'name' => 'Mia GradeFour',  'section' => 'Grade 4 - A', 'gender' => 'female', 'avatarChar' => 'ana', 'wordBlastAcc' => 55, 'storyQuestAcc' => 48, 'status' => 'atRisk'],
+                ['student_id' => 'G4-003', 'name' => 'Noah GradeFour', 'section' => 'Grade 4 - B', 'gender' => 'male', 'avatarChar' => 'sam', 'wordBlastAcc' => 0,  'storyQuestAcc' => 0,  'status' => 'notStarted'],
+            ];
+            foreach ($bStudents as $bs) {
+                $u = User::firstOrCreate(
+                    ['name' => $bs['name'], 'role' => 'student'],
+                    ['student_id' => $bs['student_id'], 'pin' => $bs['student_id'] ? substr($bs['student_id'], -4) : '0000']
+                );
+                $profile = $u->student()->updateOrCreate([], [
+                    'teacher_id' => $teacherBId,
+                    'points' => $bs['wordBlastAcc'] + $bs['storyQuestAcc'],
+                    'avatar' => "/images/avatars/{$bs['avatarChar']}/head.png",
+                    'gender' => $bs['gender'],
+                    'read_progress' => $bs['status'] === 'notStarted' ? 0 : 1,
+                    'speak_progress' => $bs['status'] === 'notStarted' ? 0 : 1,
+                    'read_level' => 1,
+                    'speak_level' => 1,
+                    'status' => $bs['status'],
+                    'wordBlastAcc' => $bs['wordBlastAcc'],
+                    'storyQuestAcc' => $bs['storyQuestAcc'],
+                    'section' => $bs['section'],
+                    'parent_email' => 'parent.'.strtolower(str_replace(' ', '', $bs['student_id'])).'@email.com',
+                    'tutorial_completed_at' => now(),
+                ]);
+            }
         }
     }
 }

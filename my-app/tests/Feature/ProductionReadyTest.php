@@ -15,7 +15,7 @@ class ProductionReadyTest extends TestCase
 
     private function teacher(): User
     {
-        return User::factory()->create(['role' => 'teacher', 'username' => 'prodteacher', 'password' => bcrypt('password')]);
+        return User::factory()->create(['role' => 'teacher', 'password' => bcrypt('password')]);
     }
 
     public function test_export_100_students_does_not_timeout(): void

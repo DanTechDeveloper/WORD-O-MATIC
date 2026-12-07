@@ -22,6 +22,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -139,8 +140,10 @@ class StudentController extends Controller
 
     public function leaderboards()
     {
+        $teacherId = auth()->user()->student?->teacher_id;
         $leaderboard = StudentProfile::with('user:id,name,student_id')
             ->whereHas('user', fn ($q) => $q->where('role', 'student'))
+            ->when($teacherId, fn ($q) => $q->where('teacher_id', $teacherId), fn ($q) => $q->whereNull('teacher_id'))
             ->orderBy('points', 'desc')
             ->get(['user_id', 'points', 'avatar']);
 
@@ -268,11 +271,23 @@ class StudentController extends Controller
 
         // Routes are level-based (the domain key — see saveWithWords), so the
         // tutorial is naturally /gameplayReadMode/0.
+        $teacherId = $user->student?->teacher_id;
         $module = $moduleClass::with('words')
             ->select($isWord
-                ? ['id', 'level', 'title', 'is_tutorial']
-                : ['id', 'level', 'title', 'content', 'is_tutorial'])
+                ? ['id', 'level', 'title', 'is_tutorial', 'teacher_id']
+                : ['id', 'level', 'title', 'content', 'is_tutorial', 'teacher_id'])
             ->where('level', $level)
+            ->where(function ($q) use ($teacherId) {
+                if ($teacherId) {
+                    $q->where('teacher_id', $teacherId)
+                        ->orWhere(function ($q2) {
+                            $q2->whereNull('teacher_id')->where('is_tutorial', true);
+                        });
+                } else {
+                    // legacy pre-migration: unowned student can access unowned modules
+                    $q->whereNull('teacher_id');
+                }
+            })
             ->firstOrFail();
         $id = $module->id;
 
@@ -337,8 +352,31 @@ class StudentController extends Controller
             'status' => 'required|in:mastered,training',
         ]);
 
+        $user = auth()->user();
+        $teacherId = $user->student?->teacher_id;
+        $moduleFk = $type === 'word' ? 'word_module_id' : 'paragraph_module_id';
+        $moduleTable = $type === 'word' ? 'word_modules' : 'paragraph_modules';
+        $wordTable = $type === 'word' ? 'words' : 'paragraph_words';
+        $owned = DB::table($wordTable)
+            ->join($moduleTable, "{$wordTable}.{$moduleFk}", '=', "{$moduleTable}.id")
+            ->where("{$wordTable}.id", $request->$idColumn)
+            ->where(function ($q) use ($teacherId, $moduleTable) {
+                if ($teacherId) {
+                    $q->where("{$moduleTable}.teacher_id", $teacherId)
+                        ->orWhere(function ($q2) use ($moduleTable) {
+                            $q2->whereNull("{$moduleTable}.teacher_id")
+                                ->where("{$moduleTable}.is_tutorial", true);
+                        });
+                } else {
+                    $q->whereNull("{$moduleTable}.teacher_id");
+                }
+            })->exists();
+        if (!$owned) {
+            abort(404);
+        }
+
         // Post-deadline rounds must not write mastery rows or counters (BF7/BF10).
-        if ($this->reportService->cutoff()) {
+        if ($this->reportService->cutoff($user->student?->teacher_id)) {
             return response()->noContent();
         }
 
@@ -426,8 +464,22 @@ class StudentController extends Controller
         ]);
 
         $moduleClass = $type === 'word' ? WordModule::class : ParagraphModule::class;
+        $user = auth()->user();
+        $teacherId = $user->student?->teacher_id;
+        $module = $moduleClass::where('id', $request->module_id)
+            ->where(function ($q) use ($teacherId) {
+                if ($teacherId) {
+                    $q->where('teacher_id', $teacherId)
+                        ->orWhere(function ($q2) {
+                            $q2->whereNull('teacher_id')->where('is_tutorial', true);
+                        });
+                } else {
+                    // legacy pre-migration: unowned student can access unowned modules
+                    $q->whereNull('teacher_id');
+                }
+            })->firstOrFail();
 
-        return $this->finishRound(auth()->user(), $moduleClass::findOrFail($request->module_id), $request, $type);
+        return $this->finishRound($user, $module, $request, $type);
     }
 
     private function finishRound(User $user, WordModule|ParagraphModule $module, Request $request, string $type): \Illuminate\Http\RedirectResponse|\Inertia\Response
@@ -453,7 +505,7 @@ class StudentController extends Controller
             // ponytail: past deadline = zero writes, tutorial included — the
             // session row is just a log (progress + completion + badge below
             // still run, so onboarding never strands). Matches practice path.
-            if (! $this->reportService->cutoff()) {
+            if (! $this->reportService->cutoff($user->student?->teacher_id)) {
                 $session = GameSession::logSession($user->id, $module->id, $type, $wordsSmashed, $accuracy, 0, false);
                 if ($request->filled('client_token')) {
                     Cache::put("pending_token:{$user->id}:{$request->input('client_token')}", $session->id, 120);
@@ -511,7 +563,7 @@ class StudentController extends Controller
         // ponytail: past deadline = practice — keep mid-game readonly (cutoff hit while playing) and extend to all past,
         // scored aspects readonly (GameSession / smashed+accuracy / BadgeService / mastery / students denorm);
         // only the progress status row advances so the next level unlocks.
-        $isPractice = (bool) $this->reportService->cutoff();
+        $isPractice = (bool) $this->reportService->cutoff($user->student?->teacher_id);
         
         if ($isPractice) {
             // Unlock-only: status row advances the LevelService chain so the
@@ -541,8 +593,8 @@ class StudentController extends Controller
             ];
 
             $nextModule = $type === 'word'
-                ? WordModule::where('level', $module->level + 1)->where('is_tutorial', false)->first()
-                : ParagraphModule::where('level', $module->level + 1)->where('is_tutorial', false)->first();
+                ? WordModule::where('level', $module->level + 1)->where('is_tutorial', false)->where('teacher_id', $user->student?->teacher_id)->first()
+                : ParagraphModule::where('level', $module->level + 1)->where('is_tutorial', false)->where('teacher_id', $user->student?->teacher_id)->first();
             $maxLevel = $type === 'word'
                 ? WordModule::where('is_tutorial', false)->max('level')
                 : ParagraphModule::where('is_tutorial', false)->max('level');
@@ -609,6 +661,7 @@ class StudentController extends Controller
             return redirect()->route('student.dashboard')
                 ->with('error', 'Access denied.');
         }
+        $user = auth()->user();
 
         // ponytail: mid-sequence tutorial Word finish has no results screen —
         // fresh onboarding bounces to Dashboard (Story Quest via Dashboard highlight),
@@ -630,10 +683,10 @@ class StudentController extends Controller
 
         if ($session->module_type === 'word') {
             $module = WordModule::withCount('words')->find($session->module_id);
-            $maxLevel = WordModule::where('is_tutorial', false)->max('level');
+            $maxLevel = WordModule::where('is_tutorial', false)->where('teacher_id', $user->student?->teacher_id)->max('level');
         } else {
             $module = ParagraphModule::withCount('words')->find($session->module_id);
-            $maxLevel = ParagraphModule::where('is_tutorial', false)->max('level');
+            $maxLevel = ParagraphModule::where('is_tutorial', false)->where('teacher_id', $user->student?->teacher_id)->max('level');
         }
 
         // A deleted module must not 500 the results page (CAVEATS.md L2).
@@ -643,11 +696,11 @@ class StudentController extends Controller
         }
 
         if ($session->module_type === 'word') {
-            $nextModule = WordModule::where('level', $module->level + 1)
+            $nextModule = WordModule::where('level', $module->level + 1)->where('teacher_id', $user->student?->teacher_id)
                 ->where('is_tutorial', false)
                 ->first();
         } else {
-            $nextModule = ParagraphModule::where('level', $module->level + 1)
+            $nextModule = ParagraphModule::where('level', $module->level + 1)->where('teacher_id', $user->student?->teacher_id)
                 ->where('is_tutorial', false)
                 ->first();
         }
@@ -707,8 +760,8 @@ class StudentController extends Controller
 
     private function tutorialState(User $user): array
     {
-        $tutWord = WordModule::tutorial();
-        $tutPara = ParagraphModule::tutorial();
+        $tutWord = WordModule::where('is_tutorial', true)->where('teacher_id', $user->student?->teacher_id)->first() ?? WordModule::tutorial();
+        $tutPara = ParagraphModule::where('is_tutorial', true)->where('teacher_id', $user->student?->teacher_id)->first() ?? ParagraphModule::tutorial();
 
         return [
             'tutWord' => $tutWord,

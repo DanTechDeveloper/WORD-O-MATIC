@@ -18,7 +18,7 @@ ASR truth: `hooks/Student/useDeepgramRecognition.js` → `lib/speechProcessors.j
 | `composer run test` | **PHP only** — `config:clear` + `php artisan test` |
 | `npm run test` | `vitest run` (JS only) — same as `npx vitest run` |
 | `php artisan test --filter=TestName` | Single PHP test |
-| `php artisan migrate:fresh --seed` | teacher `admin`/`password` + curriculum + badges + **100 students / 3 sectors**. `StudentSeeder` is **live** in `DatabaseSeeder` and is **MySQL-only** (`SET FOREIGN_KEY_CHECKS=0`) — `--seed` fails on SQLite. **Seeded = demo students have "played" Levels 1-8, so 1-8 are LOCKED in the teacher module editor and 9-10 stay editable** — the lock keys on mastery OR progress, and `StudentSeeder`'s 3 "perfect" students are capped at 8 (`$perfectThrough`) for exactly this reason; raising that back to 10 locks every module and leaves the editor with nothing to demo. For a fully clean editable curriculum, `migrate:fresh` **without** `--seed`. Note production never seeds: `composer run setup` is `migrate --force` only |
+| `php artisan migrate:fresh --seed` | teachers `teacher.a@example.test`/`TeacherA!123` + `teacher.b@example.test`/`TeacherB!123` + curriculum + badges + **50 demo students per teacher** (Grade 3 - A/B/C for Alpha, Grade 4 - A/B/C for Bravo). `StudentSeeder` is **live** in `DatabaseSeeder` and is **MySQL-only** (`SET FOREIGN_KEY_CHECKS=0`) — `--seed` fails on SQLite. **Seeded = demo students have "played" Levels 1-8, so 1-8 are LOCKED in the teacher module editor and 9-10 stay editable** — the lock keys on mastery OR progress, and `StudentSeeder`'s 3 "perfect" students are capped at 8 (`$perfectThrough`) for exactly this reason; raising that back to 10 locks every module and leaves the editor with nothing to demo. For a fully clean editable curriculum, `migrate:fresh` **without** `--seed`. Note production never seeds: `composer run setup` is `migrate --force` only |
 | `npm run build` / `npm run dev` | Vite build / dev |
 | `vendor/bin/pint` | PSR-12 fix (not in CI) |
 
@@ -41,7 +41,7 @@ ASR truth: `hooks/Student/useDeepgramRecognition.js` → `lib/speechProcessors.j
 - **Duplicate configs — change both.** Two `opencode.json` (root + `my-app/`) and two `vercel.json` (root `root:"my-app"` vs `my-app/` `root:"."`) exist; update both if permissions or the deploy root change. (`docs/AGENTS.md` used to claim `composer run test` ran vitest; that row now correctly says PHP-only, so this file and the docs agree.)
 
 ## Auth & onboarding
-- Teacher `GET/POST /teacher/login` → `UserController@teacherLoginPost`, `username`+`password`, `throttle:5,1`.
+- Teacher `GET/POST /teacher/login` → `UserController@teacherLoginPost`, `email`+`password` (email lowercased), `throttle:5,1`.
 - Student `GET /` → `name` + 4-digit PIN `throttle:30,1`, bcrypt-only `pin` (`$hidden`), reset-only; `EditStudentModal` blank = keep, `TeacherController::pinIsTaken()` checks same-name only.
 - `EnsureUserRole` alias `role`; `CheckStudentOnboarding` gates `/student/*` on a non-default avatar (`/images/boy.svg`/`girl.svg` → `student.splashScreen`, no re-entry). Tutorial flow is unguarded.
 

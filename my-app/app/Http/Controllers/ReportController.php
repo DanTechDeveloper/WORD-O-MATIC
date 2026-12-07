@@ -21,10 +21,16 @@ class ReportController extends Controller
         protected ReportService $reportService,
     ) {}
 
-    public function reports()
+    public function reports(Request $request)
     {
+        $teacherId = $request->user()->id;
+        $singleTeacher = User::where('role', 'teacher')->count() <= 1;
         $students = User::with('student')
             ->where('role', 'student')
+            ->whereHas('student', function ($q) use ($teacherId, $singleTeacher) {
+                $q->where('teacher_id', $teacherId);
+                if ($singleTeacher) $q->orWhereNull('teacher_id');
+            })
             ->orderBy('name', 'asc')
             ->get();
 
@@ -53,16 +59,17 @@ class ReportController extends Controller
 
         return Inertia::render('Teacher/Reports', [
             'grouped' => $grouped,
-            'deadline' => Setting::getValue('report_deadline'),
+            'deadline' => Setting::getValue('report_deadline', null, $teacherId),
         ]);
     }
 
     public function saveDeadline(Request $request)
     {
+        $teacherId = $request->user()->id;
         if (empty($request->deadline)) {
-            Setting::where('key', 'report_deadline')->delete();
+            Setting::clearValue('report_deadline', $teacherId);
             // ponytail: CLEAR = new period — un-stale Already Sent so Juan returns to selectable list
-            StudentProfile::query()->update(['report_sent_at' => null]);
+            StudentProfile::where('teacher_id', $teacherId)->update(['report_sent_at' => null]);
 
             return redirect()->back()->with('deadline_cleared', true);
         }
@@ -71,7 +78,7 @@ class ReportController extends Controller
             'deadline' => 'required|date|after_or_equal:'.now()->startOfMinute(),
         ]);
 
-        Setting::setValue('report_deadline', $request->deadline);
+        Setting::setValue('report_deadline', $request->deadline, $teacherId);
 
         return redirect()->back()->with('deadline_set', true);
     }
@@ -83,7 +90,7 @@ class ReportController extends Controller
             'student_ids.*' => 'integer|exists:users,id',
         ]);
 
-        $deadlineTs = $this->reportService->deadline();
+        $deadlineTs = $this->reportService->deadline($request->user()->id);
 
         if (! $deadlineTs) {
             return redirect()->back()->with('error', 'No report deadline set. Set a deadline first.')->withErrors(['No report deadline set. Set a deadline first.']);
@@ -98,27 +105,34 @@ class ReportController extends Controller
         }
 
         $students = User::with('student')
+            ->where('role', 'student')
+            ->whereHas('student', function ($q) use ($request) {
+                $q->where('teacher_id', $request->user()->id);
+                if (User::where('role', 'teacher')->count() <= 1) $q->orWhereNull('teacher_id');
+            })
             ->whereIn('id', $request->student_ids)
             ->get();
 
-        $cutoff = $this->reportService->cutoff();
+        $missingEmail = $students->first(fn ($user) => empty($user->student?->parent_email));
+        if ($missingEmail) {
+            return redirect()->back()
+                ->with('error', 'Cannot send: one or more selected students have no parent email.')
+                ->withErrors(['Cannot send: one or more selected students have no parent email.']);
+        }
+
+        $cutoff = $this->reportService->cutoff($request->user()->id);
 
         $sent = 0;
-        $failed = 0;
+        $failed = count(array_unique($request->student_ids)) - $students->count();
 
         foreach ($students as $user) {
             $parentEmail = $user->student?->parent_email;
 
-            if (empty($parentEmail)) {
-                $failed++;
-
-                continue;
-            }
-
             // One curriculum read per mode feeds progress %, training groups,
             // and attention flags — a single source of truth per student.
-            $wbCurriculum = WordModule::curriculumForUser($user->id, $cutoff);
-            $sqCurriculum = ParagraphModule::curriculumForUser($user->id, $cutoff);
+            $teacherId = $request->user()->id;
+            $wbCurriculum = WordModule::curriculumForUser($user->id, $cutoff, $teacherId);
+            $sqCurriculum = ParagraphModule::curriculumForUser($user->id, $cutoff, $teacherId);
 
             Mail::to($parentEmail)->queue(new StudentReportMail([
                 'name' => $user->name,
@@ -164,7 +178,11 @@ class ReportController extends Controller
             'parent_email' => 'nullable|email|max:255',
         ]);
 
-        $user = User::where('role', 'student')->findOrFail($id);
+        $singleTeacher = User::where('role', 'teacher')->count() <= 1;
+        $user = User::where('role', 'student')->whereHas('student', function ($q) use ($request, $singleTeacher) {
+            $q->where('teacher_id', $request->user()->id);
+            if ($singleTeacher) $q->orWhereNull('teacher_id');
+        })->findOrFail($id);
         $user->student()->update([
             'parent_email' => $data['parent_email'] !== null
                 ? strtolower($data['parent_email'])
@@ -176,7 +194,7 @@ class ReportController extends Controller
 
     public function exportReports(Request $request)
     {
-        $deadlineTs = $this->reportService->deadline();
+        $deadlineTs = $this->reportService->deadline($request->user()->id);
 
         if (! $deadlineTs) {
             return redirect()->back()->with('error', 'No report deadline set. Set a deadline first.')->withErrors(['No report deadline set. Set a deadline first.']);
@@ -186,17 +204,23 @@ class ReportController extends Controller
             return redirect()->back()->with('error', 'Report deadline has not yet been reached.')->withErrors(['Report deadline has not yet been reached.']);
         }
 
+        $singleTeacher = User::where('role', 'teacher')->count() <= 1;
         $students = User::with('student')
             ->where('role', 'student')
+            ->whereHas('student', function ($q) use ($request, $singleTeacher) {
+                $q->where('teacher_id', $request->user()->id);
+                if ($singleTeacher) $q->orWhereNull('teacher_id');
+            })
             ->orderBy('name', 'asc')
             ->get();
 
-        $cutoff = $this->reportService->cutoff();
+        $cutoff = $this->reportService->cutoff($request->user()->id);
 
         // ponytail: batched 2 queries vs 200 (100×2) — was 60s timeout on sfo 70ms
         $userIds = $students->pluck('id')->all();
-        $wordCurriculums = WordModule::curriculumForUsers($userIds, $cutoff);
-        $paraCurriculums = ParagraphModule::curriculumForUsers($userIds, $cutoff);
+        $teacherId = $request->user()->id;
+        $wordCurriculums = WordModule::curriculumForUsers($userIds, $cutoff, $teacherId);
+        $paraCurriculums = ParagraphModule::curriculumForUsers($userIds, $cutoff, $teacherId);
 
         $formattedStudents = $this->reportService->exportStudents($students->all(), $wordCurriculums, $paraCurriculums);
 
