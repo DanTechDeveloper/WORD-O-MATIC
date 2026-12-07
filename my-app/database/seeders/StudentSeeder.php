@@ -21,7 +21,9 @@ class StudentSeeder extends Seeder
     public function run(): void
     {
         // ponytail: idempotent — truncate student data so re-seed without fresh doesn't stack levels/points
-        \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS=0');
+        if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
+            \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS=0');
+        }
         StudentWordMastery::truncate();
         StudentParagraphMastery::truncate();
         StudentWordProgress::truncate();
@@ -29,7 +31,9 @@ class StudentSeeder extends Seeder
         GameSession::truncate();
         \App\Models\StudentProfile::truncate();
         User::where('role', 'student')->delete();
-        \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS=1');
+        if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
+            \Illuminate\Support\Facades\DB::statement('SET FOREIGN_KEY_CHECKS=1');
+        }
 
         $wordModules = WordModule::all()->keyBy('level');
         $paragraphModules = ParagraphModule::all()->keyBy('level');

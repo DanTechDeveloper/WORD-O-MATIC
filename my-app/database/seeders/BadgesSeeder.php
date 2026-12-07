@@ -19,17 +19,17 @@ class BadgesSeeder extends Seeder
             ['name' => 'Story Explorer', 'slug' => 'story-explorer', 'description' => 'Exploring stories! Completed 5 Story Quest levels.', 'metric' => 'paragraph_completion', 'mode' => 'paragraph', 'threshold_score' => 50, 'icon' => 'explore'],
             ['name' => 'Story Master', 'slug' => 'story-master', 'description' => 'Finished every Story Quest level. A true story master!', 'metric' => 'paragraph_completion', 'mode' => 'paragraph', 'threshold_score' => 100, 'icon' => 'auto_stories'],
             ['name' => 'Word Blast Finisher', 'slug' => 'word-blast-finisher', 'description' => 'All word modules done.', 'metric' => 'word_completion', 'mode' => 'word', 'threshold_score' => 100, 'icon' => 'sports_esports'],
-            ['name' => 'Sentence Star', 'slug' => 'sentence-star', 'description' => 'Brilliant! Got 5 correct in a single sentence.', 'metric' => 'best_sentence', 'mode' => 'paragraph', 'threshold_score' => 5, 'icon' => 'star'],
+            ['name' => 'Sentence Star', 'slug' => 'sentence-star', 'description' => 'Brilliant! Got 4 correct in a single sentence.', 'metric' => 'best_sentence', 'mode' => 'paragraph', 'threshold_score' => 4, 'icon' => 'star'],
             ['name' => 'On Fire', 'slug' => 'on-fire', 'description' => 'Nice! Got 3 correct in a row.', 'metric' => 'streak', 'mode' => 'word', 'threshold_score' => 3, 'icon' => 'local_fire_department'],
             ['name' => 'Blazing Streak', 'slug' => 'blazing-streak', 'description' => 'On a roll! Got 5 correct in a row.', 'metric' => 'streak', 'mode' => 'word', 'threshold_score' => 5, 'icon' => 'whatshot'],
             ['name' => 'Unstoppable', 'slug' => 'unstoppable', 'description' => 'Incredible! Got 7 correct in a row.', 'metric' => 'streak', 'mode' => 'word', 'threshold_score' => 7, 'icon' => 'bolt'],
             // ponytail: story_streak is a SEPARATE metric from streak, not a shared
-            // one — its own where(module_type=paragraph). Thresholds 3/5/8 mirror the
-            // client's own shake tiers (useStoryQuestEngine >=2 subtle, >=5 medium,
-            // >=8 intense), so the badge lands where the kid already FELT the streak.
+            // one — its own where(module_type=paragraph). Thresholds 3/5/7 are
+            // capped by the 7-word final paragraph; the intense shake tier
+            // stays at 8 (see docs/GAMIFICATION.md).
             ['name' => 'Story Streak', 'slug' => 'story-streak', 'description' => 'Nice! Got 3 correct words in a row while reading a story.', 'metric' => 'story_streak', 'mode' => 'paragraph', 'threshold_score' => 3, 'icon' => 'local_fire_department'],
             ['name' => 'Story Streaker', 'slug' => 'story-streaker', 'description' => 'On a roll! Got 5 correct words in a row while reading a story.', 'metric' => 'story_streak', 'mode' => 'paragraph', 'threshold_score' => 5, 'icon' => 'whatshot'],
-            ['name' => 'Story Legend', 'slug' => 'story-legend', 'description' => 'Incredible! Got 8 correct words in a row while reading a story.', 'metric' => 'story_streak', 'mode' => 'paragraph', 'threshold_score' => 8, 'icon' => 'bolt'],
+            ['name' => 'Story Legend', 'slug' => 'story-legend', 'description' => 'Incredible! Got 7 correct words in a row while reading a story.', 'metric' => 'story_streak', 'mode' => 'paragraph', 'threshold_score' => 7, 'icon' => 'bolt'],
             ['name' => 'Clear Speaker', 'slug' => 'clear-speaker', 'description' => 'Earned by achieving 80% accuracy in a single game.', 'metric' => 'accuracy', 'mode' => 'shared', 'threshold_score' => 80, 'icon' => 'mic'],
             ['name' => 'Perfect Round', 'slug' => 'perfect-round', 'description' => 'Flawless! Got 100% accuracy in a single game.', 'metric' => 'accuracy', 'mode' => 'shared', 'threshold_score' => 100, 'icon' => 'workspace_premium'],
             ['name' => 'Tutorial Complete', 'slug' => 'tutorial-complete', 'description' => 'Welcome aboard! Awarded for successfully completing the introductory guide.', 'metric' => 'action', 'mode' => 'shared', 'threshold_score' => null, 'icon' => 'rocket_launch'],

@@ -1,0 +1,1638 @@
+/<!doctype html>
+<html>
+    <head>
+        <meta charset="utf8" />
+        <meta
+            name="viewport"
+            content="width=device-width,initial-scale=1,viewport-fit=cover"
+        />
+        <style>
+            :root {
+                color-scheme: light;
+                box-sizing: border-box;
+                padding-top: env(safe-area-inset-top, 0px);
+                padding-bottom: env(safe-area-inset-bottom, 0px);
+            }
+            html {
+                scroll-padding-top: env(safe-area-inset-top, 0px);
+            }
+            body {
+                margin: 0;
+                padding: 0;
+                font:
+                    14px -apple-system,
+                    BlinkMacSystemFont,
+                    sans-serif;
+                background: #fff;
+                color: #000;
+            }
+            img {
+                max-width: 100%;
+            }
+            [hidden]:not([hidden="until-found" i]) {
+                display: none !important;
+            }
+        </style>
+    </head>
+    <body>
+        <title>ISO 25010 Tally</title>
+        <meta name="claude:viewport-fit-sides" content="cover" />
+        <style>
+            /* Layout: sticky bar (category, progress, save) over one card per criterion with four tap buttons; saved respondents, summary and Excel export below. */
+            :root {
+                --bg: #f4f6f8;
+                --surface: #ffffff;
+                --fg: #17202b;
+                --muted: #5b6876;
+                --line: #d9e0e7;
+                --accent: #0b5c8a;
+                --accent-fg: #ffffff;
+                --sa: #1c7a4d;
+                --a: #2b6cb0;
+                --d: #b7791f;
+                --sd: #c0392b;
+                --font-head: "Space Grotesk", system-ui, sans-serif;
+                --font-body: "Inter", system-ui, sans-serif;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root:not([data-theme="light"]) {
+                    --bg: #0f161d;
+                    --surface: #18222c;
+                    --fg: #e8eef4;
+                    --muted: #93a2b1;
+                    --line: #2a3643;
+                    --accent: #5fb2e6;
+                    --accent-fg: #0b1218;
+                    --sa: #4cc38a;
+                    --a: #6cb0f0;
+                    --d: #e2b04a;
+                    --sd: #ef7b6d;
+                    color-scheme: dark;
+                }
+            }
+            :root[data-theme="dark"] {
+                --bg: #0f161d;
+                --surface: #18222c;
+                --fg: #e8eef4;
+                --muted: #93a2b1;
+                --line: #2a3643;
+                --accent: #5fb2e6;
+                --accent-fg: #0b1218;
+                --sa: #4cc38a;
+                --a: #6cb0f0;
+                --d: #e2b04a;
+                --sd: #ef7b6d;
+                color-scheme: dark;
+            }
+            body {
+                background: var(--bg);
+                color: var(--fg);
+                font-family: var(--font-body);
+                font-size: 15px;
+                line-height: 1.45;
+                padding-left: max(16px, env(safe-area-inset-left, 0px));
+                padding-right: max(16px, env(safe-area-inset-right, 0px));
+                padding-block: 0 56px;
+            }
+            body::before {
+                content: "";
+                position: fixed;
+                inset: 0 0 auto;
+                height: env(safe-area-inset-top, 0px);
+                z-index: 10;
+                background: var(--bg);
+            }
+            .wrap {
+                max-width: 860px;
+                margin: 0 auto;
+            }
+            h1 {
+                font-family: var(--font-head);
+                font-size: 1.35rem;
+                margin: 18px 0 2px;
+                text-wrap: balance;
+            }
+            .sub {
+                color: var(--muted);
+                margin: 0 0 12px;
+                font-size: 0.9rem;
+            }
+            .bar {
+                position: sticky;
+                top: env(safe-area-inset-top, 0px);
+                z-index: 5;
+                background: var(--bg);
+                padding: 10px 0 8px;
+                border-bottom: 1px solid var(--line);
+            }
+            .tabs {
+                display: flex;
+                gap: 6px;
+                flex-wrap: wrap;
+            }
+            .tab {
+                font: inherit;
+                font-size: 0.85rem;
+                padding: 8px 12px;
+                border-radius: 8px;
+                border: 1px solid var(--line);
+                background: var(--surface);
+                color: var(--fg);
+                cursor: pointer;
+            }
+            .tab[aria-pressed="true"] {
+                background: var(--accent);
+                color: var(--accent-fg);
+                border-color: var(--accent);
+                font-weight: 600;
+            }
+            .row {
+                display: flex;
+                gap: 10px;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                margin-top: 8px;
+            }
+            .prog {
+                font-size: 0.85rem;
+                color: var(--muted);
+                font-variant-numeric: tabular-nums;
+            }
+            .btn {
+                font: inherit;
+                padding: 9px 14px;
+                border-radius: 8px;
+                border: 1px solid var(--accent);
+                background: var(--accent);
+                color: var(--accent-fg);
+                cursor: pointer;
+                font-weight: 600;
+            }
+            .btn:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+            }
+            .btn.ghost {
+                background: transparent;
+                color: var(--fg);
+                border-color: var(--line);
+                font-weight: 500;
+            }
+            .btn.warn {
+                border-color: var(--sd);
+                color: var(--sd);
+                background: transparent;
+            }
+            h2 {
+                font-family: var(--font-head);
+                font-size: 1.05rem;
+                margin: 26px 0 8px;
+            }
+            .card {
+                background: var(--surface);
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                padding: 12px;
+                margin-bottom: 10px;
+            }
+            .crit {
+                display: flex;
+                gap: 10px;
+                margin-bottom: 10px;
+            }
+            .code {
+                font-family: var(--font-head);
+                font-weight: 700;
+                color: var(--accent);
+                min-width: 2.2em;
+            }
+            .crit p {
+                margin: 0;
+                min-width: 0;
+            }
+            .crit .name {
+                font-size: 0.78rem;
+                color: var(--muted);
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+            }
+            .btns {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 8px;
+            }
+            .cell {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .add {
+                font: inherit;
+                border: 2px solid var(--c);
+                background: transparent;
+                color: var(--fg);
+                border-radius: 10px;
+                padding: 8px 4px;
+                cursor: pointer;
+                min-height: 64px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                touch-action: manipulation;
+            }
+            .add:active:not(:disabled) {
+                background: var(--c);
+                color: var(--bg);
+            }
+            .add .l {
+                font-size: 0.75rem;
+                font-weight: 600;
+                color: var(--c);
+            }
+            .add .n {
+                font-family: var(--font-head);
+                font-size: 1.5rem;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                line-height: 1;
+            }
+            .add:disabled {
+                cursor: default;
+                opacity: 0.85;
+                border-style: dashed;
+            }
+            .minus {
+                font: inherit;
+                font-size: 0.75rem;
+                border: 1px solid var(--line);
+                background: transparent;
+                color: var(--muted);
+                border-radius: 6px;
+                padding: 4px;
+                cursor: pointer;
+            }
+            .minus:disabled {
+                visibility: hidden;
+            }
+            .foot {
+                display: flex;
+                justify-content: space-between;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-top: 10px;
+                font-size: 0.88rem;
+                color: var(--muted);
+                font-variant-numeric: tabular-nums;
+            }
+            .foot b {
+                color: var(--fg);
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.9rem;
+                font-variant-numeric: tabular-nums;
+            }
+            th,
+            td {
+                padding: 8px 10px;
+                border-bottom: 1px solid var(--line);
+                text-align: left;
+            }
+            th {
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: var(--muted);
+            }
+            td.num,
+            th.num {
+                text-align: right;
+            }
+            tr.tot td {
+                font-weight: 700;
+                background: var(--bg);
+            }
+            .scroll {
+                overflow-x: auto;
+            }
+            .chart {
+                display: flex;
+                flex-direction: column;
+                gap: 7px;
+            }
+            .chrow {
+                display: grid;
+                grid-template-columns: minmax(110px, 150px) 1fr 44px;
+                gap: 8px;
+                align-items: center;
+                font-size: 0.82rem;
+            }
+            .chlab {
+                color: var(--muted);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .chtrack {
+                height: 12px;
+                background: var(--bg);
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                overflow: hidden;
+            }
+            .chfill {
+                height: 100%;
+                min-width: 0;
+                border-radius: 5px;
+            }
+            .chval {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+                font-weight: 600;
+            }
+            .chscale {
+                display: flex;
+                justify-content: space-between;
+                padding-left: 158px;
+                color: var(--muted);
+                font-size: 0.72rem;
+            }
+            .bchart {
+                display: flex;
+                gap: 6px;
+                height: 190px;
+            }
+            .bcol {
+                flex: 1;
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .btrack {
+                flex: 1;
+                display: flex;
+                align-items: flex-end;
+                background: var(--bg);
+                border: 1px solid var(--line);
+                border-radius: 6px;
+                overflow: hidden;
+            }
+            .bfill {
+                width: 100%;
+                border-radius: 4px 4px 0 0;
+            }
+            .blabel {
+                height: 2.6em;
+                font-size: 0.6rem;
+                line-height: 1.3;
+                color: var(--muted);
+                text-align: center;
+                overflow: hidden;
+            }
+            @media (max-width: 420px) {
+                .chrow {
+                    grid-template-columns: 88px 1fr 36px;
+                    gap: 6px;
+                }
+                .chscale {
+                    padding-left: 94px;
+                }
+            }
+            .acts {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-top: 12px;
+                align-items: center;
+            }
+            .msg {
+                font-size: 0.85rem;
+                color: var(--muted);
+            }
+            .hint {
+                font-size: 0.8rem;
+                color: var(--muted);
+                margin: 8px 0 0;
+            }
+            select {
+                font: inherit;
+                padding: 7px 10px;
+                border-radius: 8px;
+                border: 1px solid var(--line);
+                background: var(--surface);
+                color: var(--fg);
+            }
+            .empty {
+                color: var(--muted);
+                padding: 6px 2px;
+            }
+            :focus-visible {
+                outline: 2px solid var(--accent);
+                outline-offset: 2px;
+            }
+            @media (max-width: 420px) {
+                .tab {
+                    padding: 7px 9px;
+                }
+            }
+        </style>
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap"
+        />
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+        <div class="wrap">
+            <h1>ISO 25010 Tally</h1>
+            <p class="sub">
+                Word-O-Matic: Web-Based Gamified Platform for Early Detection of
+                Reading Difficulties, Sariaya Conservative Baptist Christian
+                School Inc.
+            </p>
+            <div class="bar">
+                <div class="tabs" id="tabs"></div>
+                <p class="hint" id="hint"></p>
+            </div>
+            <div id="items"></div>
+            <h2>Summary <span class="prog" id="viewlabel"></span></h2>
+            <div class="card scroll"><table id="sum"></table></div>
+            <div class="card" id="chart"></div>
+            <div class="card" id="bars"></div>
+            <div class="acts">
+                <button class="btn" id="export">Download Excel</button>
+                <button class="btn warn" id="reset">Reset this category</button>
+                <span class="msg" id="msg"></span>
+            </div>
+            <p class="hint">
+                Scale: 1.00–1.75 Strongly Disagree, 1.76–2.50 Disagree,
+                2.51–3.25 Agree, 3.26–4.00 Strongly Agree. Data stays in this
+                browser until you export.
+            </p>
+        </div>
+        <script>
+            var CATS = ["Teacher", "Student", "IT Expert"];
+            var SECS = [
+                [
+                    "1. Functional Suitability",
+                    [
+                        [
+                            "1.1",
+                            "Degree to which a product or system provides the correct results with the needed degree of precision.",
+                            "Functional Correctness",
+                        ],
+                        [
+                            "1.2",
+                            "Degree to which the functions facilitate the accomplishment of specified tasks and objectives.",
+                            "Functional Appropriateness",
+                        ],
+                        [
+                            "1.3",
+                            "The software provides all the features and capabilities required to accomplish intended tasks.",
+                            "Functional Completeness",
+                        ],
+                    ],
+                ],
+                [
+                    "2. Performance Efficiency",
+                    [
+                        [
+                            "2.1",
+                            "Degree to which the response and processing times and throughput rates of a system, when performing its functions, meet requirements.",
+                            "Time Behavior",
+                        ],
+                        [
+                            "2.2",
+                            "Degree to which the amounts and types of resources used by a system, when performing its functions, meet requirements.",
+                            "Resource Utilization",
+                        ],
+                    ],
+                ],
+                [
+                    "3. Compatibility",
+                    [
+                        [
+                            "3.1",
+                            "Degree to which a system can perform its required functions efficiently while sharing a common environment and resources with other products, without detrimental impact on any other product.",
+                            "Co-existence",
+                        ],
+                        [
+                            "3.2",
+                            "Degree to which two or more systems, products or components can exchange information and use the information that has been exchanged.",
+                            "Interoperability",
+                        ],
+                    ],
+                ],
+                [
+                    "4. Usability",
+                    [
+                        [
+                            "4.2",
+                            "Degree to which a system can be used by specified users to achieve specified goals of learning to use the product or system with effectiveness, efficiency, freedom from risk and satisfaction.",
+                            "Learnability",
+                        ],
+                        [
+                            "4.3",
+                            "Degree to which a system has attributes that make it easy to operate and control.",
+                            "Operability",
+                        ],
+                        [
+                            "4.4",
+                            "Degree to which a user interface enables pleasing and satisfying interaction for the user.",
+                            "User Interface Aesthetics",
+                        ],
+                    ],
+                ],
+                [
+                    "5. Reliability",
+                    [
+                        [
+                            "5.1",
+                            "Degree to which a system or component meets needs for reliability under normal operation.",
+                            "Maturity",
+                        ],
+                        [
+                            "5.2",
+                            "Degree to which a system or component operates as intended despite the presence of hardware or software faults.",
+                            "Fault Tolerance",
+                        ],
+                    ],
+                ],
+                [
+                    "6. Security",
+                    [
+                        [
+                            "6.1",
+                            "Degree to which a system ensures that data are accessible only to those authorized to have access.",
+                            "Confidentiality",
+                        ],
+                        [
+                            "6.2",
+                            "Degree to which a system component prevents unauthorized access to, or modification of, computer programs or data.",
+                            "Integrity",
+                        ],
+                    ],
+                ],
+                [
+                    "7. Maintainability",
+                    [
+                        [
+                            "7.1",
+                            "Degree to which a product or system can be effectively and efficiently modified without introducing defects or degrading existing product quality.",
+                            "Modifiability",
+                        ],
+                        [
+                            "7.2",
+                            "Degree of effectiveness and efficiency with which test criteria can be established for a system and tests can be performed to determine whether criteria are met.",
+                            "Testability",
+                        ],
+                    ],
+                ],
+                [
+                    "8. Portability",
+                    [
+                        [
+                            "8.1",
+                            "Degree to which a product or system can effectively and efficiently be adapted for different or evolving hardware, software or other operational environments.",
+                            "Adaptability",
+                        ],
+                        [
+                            "8.2",
+                            "Degree of effectiveness and efficiency with which a product or system can be successfully installed and/or uninstalled in a specified environment.",
+                            "Installability",
+                        ],
+                    ],
+                ],
+                [
+                    "9. Safety",
+                    [
+                        [
+                            "9.1",
+                            "Degree to which a product or system constrains its operation to within safe parameters or states when encountering operational hazards.",
+                            "Operational constraint",
+                        ],
+                        [
+                            "9.2",
+                            "Degree to which a product can maintain safety during and after integration with one or more other components.",
+                            "Safe Integration",
+                        ],
+                    ],
+                ],
+            ];
+            var RAT = [
+                ["SA", 4, "--sa"],
+                ["A", 3, "--a"],
+                ["D", 2, "--d"],
+                ["SD", 1, "--sd"],
+            ];
+            var ALL = [];
+            SECS.forEach(function (s) {
+                s[1].forEach(function (i) {
+                    ALL.push(i);
+                });
+            });
+            var KEY = "iso25010-tally-counts-v5",
+                data = {},
+                view = 0,
+                armed = false;
+            try {
+                data = JSON.parse(localStorage.getItem(KEY) || "{}") || {};
+            } catch (e) {
+                data = {};
+            }
+            function save() {
+                try {
+                    localStorage.setItem(KEY, JSON.stringify(data));
+                } catch (e) {}
+            }
+            function esc(s) {
+                return String(s).replace(/[&<>"]/g, function (c) {
+                    return {
+                        "&": "&amp;",
+                        "<": "&lt;",
+                        ">": "&gt;",
+                        '"': "&quot;",
+                    }[c];
+                });
+            }
+            function interp(m) {
+                if (m === null) return "–";
+                return m < 1.76
+                    ? "Strongly Disagree"
+                    : m < 2.51
+                      ? "Disagree"
+                      : m < 3.26
+                        ? "Agree"
+                        : "Strongly Agree";
+            }
+            function fmt(m) {
+                return m === null ? "–" : m.toFixed(2);
+            }
+            function msg(t) {
+                var m = document.getElementById("msg");
+                m.textContent = t;
+                setTimeout(function () {
+                    m.textContent = "";
+                }, 4000);
+            }
+            function get(ci, code) {
+                var c = data[ci] || (data[ci] = {});
+                return c[code] || (c[code] = [0, 0, 0, 0]);
+            }
+            function allCounts(code) {
+                var t = [0, 0, 0, 0];
+                CATS.forEach(function (x, ci) {
+                    var v = get(ci, code);
+                    for (var k = 0; k < 4; k++) t[k] += v[k];
+                });
+                return t;
+            }
+            function counts(code) {
+                return view < CATS.length ? get(view, code) : allCounts(code);
+            }
+            function mean(v) {
+                var n = v[0] + v[1] + v[2] + v[3];
+                return n ? (v[0] * 4 + v[1] * 3 + v[2] * 2 + v[3]) / n : null;
+            }
+            function catMax(ci) {
+                var n = 0;
+                ALL.forEach(function (it) {
+                    var v = get(ci, it[0]);
+                    n = Math.max(n, v[0] + v[1] + v[2] + v[3]);
+                });
+                return n;
+            }
+            function totalAny() {
+                var n = 0;
+                CATS.forEach(function (x, ci) {
+                    n += catMax(ci);
+                });
+                return n;
+            }
+            function chColor(m) {
+                var t = interp(m);
+                return t === "Strongly Disagree"
+                    ? "var(--sd)"
+                    : t === "Disagree"
+                      ? "var(--d)"
+                      : t === "Agree"
+                        ? "var(--a)"
+                        : t === "Strongly Agree"
+                          ? "var(--sa)"
+                          : "var(--line)";
+            }
+            function barArgb(m) {
+                var t = interp(m);
+                return t === "Strongly Disagree"
+                    ? "FFC0392B"
+                    : t === "Disagree"
+                      ? "FFB7791F"
+                      : t === "Agree"
+                        ? "FF2B6CB0"
+                        : "FF1C7A4D";
+            }
+            function chartImage(rows) {
+                var cv = document.createElement("canvas");
+                var ctx = cv.getContext && cv.getContext("2d");
+                if (!ctx) return null;
+                var W = 900,
+                    H = 380,
+                    L = 46,
+                    R = 14,
+                    T = 22,
+                    B = 64,
+                    pw = W - L - R,
+                    ph = H - T - B;
+                cv.width = W;
+                cv.height = H;
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, W, H);
+                ctx.font = "11px Arial";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                for (var g = 0; g <= 4; g++) {
+                    var y = T + ph - (g / 4) * ph;
+                    ctx.strokeStyle = g ? "#d9e0e7" : "#9aa7b4";
+                    ctx.beginPath();
+                    ctx.moveTo(L, y);
+                    ctx.lineTo(W - R, y);
+                    ctx.stroke();
+                    ctx.fillStyle = "#5b6876";
+                    ctx.fillText(String(g), L - 16, y);
+                }
+                var step = pw / rows.length,
+                    bw = step * 0.58;
+                rows.forEach(function (s, i) {
+                    var m = s[1],
+                        x = L + step * i + (step - bw) / 2,
+                        top = T + ph - (m === null ? 0 : (m / 4) * ph);
+                    if (m !== null) {
+                        ctx.fillStyle = "#" + barArgb(m).slice(2);
+                        ctx.fillRect(x, top, bw, T + ph - top);
+                        ctx.fillStyle = "#17202b";
+                        ctx.fillText(m.toFixed(2), x + bw / 2, top - 8);
+                    }
+                    ctx.fillStyle = "#5b6876";
+                    var words = s[0].slice(3).split(" ");
+                    ctx.fillText(words[0], x + bw / 2, T + ph + 16);
+                    if (words.length > 1)
+                        ctx.fillText(
+                            words.slice(1).join(" "),
+                            x + bw / 2,
+                            T + ph + 31,
+                        );
+                });
+                return cv.toDataURL("image/png");
+            }
+            function renderChart(secs) {
+                var h = '<div class="chart">';
+                secs.forEach(function (x) {
+                    var m = x[1],
+                        pct =
+                            m === null
+                                ? 0
+                                : Math.max(0, Math.min(100, (m / 4) * 100));
+                    h +=
+                        '<div class="chrow"><span class="chlab" title="' +
+                        esc(x[0]) +
+                        '">' +
+                        esc(x[0].slice(3)) +
+                        "</span>" +
+                        '<div class="chtrack"><div class="chfill" style="width:' +
+                        pct +
+                        "%;background:" +
+                        chColor(m) +
+                        '"></div></div>' +
+                        '<span class="chval">' +
+                        fmt(m) +
+                        "</span></div>";
+                });
+                h +=
+                    '<div class="chscale"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span></div></div>';
+                document.getElementById("chart").innerHTML = h;
+            }
+            function renderBars(secs) {
+                var h = '<div class="bchart">';
+                secs.forEach(function (x) {
+                    var m = x[1],
+                        pct =
+                            m === null
+                                ? 0
+                                : Math.max(0, Math.min(100, (m / 4) * 100));
+                    h +=
+                        '<div class="bcol" title="' +
+                        esc(x[0]) +
+                        '"><div class="btrack"><div class="bfill" style="height:' +
+                        pct +
+                        "%;background:" +
+                        chColor(m) +
+                        '"></div></div><span class="blabel">' +
+                        esc(x[0].slice(3)) +
+                        "</span></div>";
+                });
+                h += "</div>";
+                document.getElementById("bars").innerHTML = h;
+            }
+            function render() {
+                var t = "";
+                CATS.forEach(function (c, i) {
+                    t +=
+                        '<button class="tab" data-v="' +
+                        i +
+                        '" aria-pressed="' +
+                        (view === i) +
+                        '">' +
+                        esc(c) +
+                        "<small> " +
+                        catMax(i) +
+                        "</small></button>";
+                });
+                t +=
+                    '<button class="tab" data-v="' +
+                    CATS.length +
+                    '" aria-pressed="' +
+                    (view === CATS.length) +
+                    '">All</button>';
+                document.getElementById("tabs").innerHTML = t;
+                var ro = view === CATS.length;
+                document.getElementById("hint").textContent = ro
+                    ? "All categories combined (view only). Pick a category to add ratings."
+                    : "Tap a rating to add 1 for " +
+                      CATS[view] +
+                      ". Use −1 to undo. The number on each tab is the most responses on any item.";
+                document.getElementById("viewlabel").textContent = ro
+                    ? "· All respondents"
+                    : "· " + CATS[view];
+                var h = "";
+                SECS.forEach(function (s) {
+                    h += "<h2>" + esc(s[0]) + "</h2>";
+                    s[1].forEach(function (it) {
+                        var v = counts(it[0]),
+                            m = mean(v),
+                            n = v[0] + v[1] + v[2] + v[3];
+                        h +=
+                            '<div class="card"><div class="crit"><span class="code">' +
+                            it[0] +
+                            '</span><p><span class="name">' +
+                            esc(it[2]) +
+                            "</span><br>" +
+                            esc(it[1]) +
+                            '</p></div><div class="btns">';
+                        RAT.forEach(function (r, k) {
+                            h +=
+                                '<div class="cell"><button class="add" style="--c:var(' +
+                                r[2] +
+                                ')" data-code="' +
+                                it[0] +
+                                '" data-k="' +
+                                k +
+                                '"' +
+                                (ro ? " disabled" : "") +
+                                ' aria-label="Add 1 ' +
+                                r[0] +
+                                " to " +
+                                it[0] +
+                                '"><span class="l">' +
+                                r[0] +
+                                " (" +
+                                r[1] +
+                                ')</span><span class="n">' +
+                                v[k] +
+                                "</span></button>" +
+                                (ro
+                                    ? ""
+                                    : '<button class="minus" data-code="' +
+                                      it[0] +
+                                      '" data-k="' +
+                                      k +
+                                      '"' +
+                                      (v[k] ? "" : " disabled") +
+                                      ' aria-label="Remove 1 ' +
+                                      r[0] +
+                                      " from " +
+                                      it[0] +
+                                      '">−1</button>') +
+                                "</div>";
+                        });
+                        h +=
+                            '</div><div class="foot"><span>N = <b>' +
+                            n +
+                            "</b></span><span>Mean <b>" +
+                            fmt(m) +
+                            "</b> · " +
+                            interp(m) +
+                            "</span></div></div>";
+                    });
+                });
+                document.getElementById("items").innerHTML = h;
+                var secs = [],
+                    all = [];
+                SECS.forEach(function (s) {
+                    var ms = [];
+                    s[1].forEach(function (it) {
+                        var m = mean(counts(it[0]));
+                        if (m !== null) {
+                            ms.push(m);
+                            all.push(m);
+                        }
+                    });
+                    secs.push([
+                        s[0],
+                        ms.length
+                            ? ms.reduce(function (a, b) {
+                                  return a + b;
+                              }, 0) / ms.length
+                            : null,
+                    ]);
+                });
+                var ov = all.length
+                    ? all.reduce(function (a, b) {
+                          return a + b;
+                      }, 0) / all.length
+                    : null;
+                var sh =
+                    '<tr><th>Characteristic</th><th class="num">Mean</th><th>Interpretation</th></tr>';
+                secs.forEach(function (x) {
+                    sh +=
+                        "<tr><td>" +
+                        esc(x[0]) +
+                        '</td><td class="num">' +
+                        fmt(x[1]) +
+                        "</td><td>" +
+                        interp(x[1]) +
+                        "</td></tr>";
+                });
+                sh +=
+                    '<tr class="tot"><td>Overall mean</td><td class="num">' +
+                    fmt(ov) +
+                    "</td><td>" +
+                    interp(ov) +
+                    "</td></tr>";
+                document.getElementById("sum").innerHTML = sh;
+                renderChart(secs);
+                renderBars(secs);
+                document.getElementById("export").disabled = !totalAny();
+                var rb = document.getElementById("reset");
+                rb.disabled = ro;
+                rb.textContent = armed
+                    ? "Tap again to clear " + CATS[view]
+                    : "Reset this category";
+            }
+            document.addEventListener("click", function (e) {
+                var t = e.target.closest("button");
+                if (!t) return;
+                if (t.classList.contains("tab")) {
+                    view = +t.dataset.v;
+                    armed = false;
+                    render();
+                    return;
+                }
+                if (t.classList.contains("add") && view < CATS.length) {
+                    get(view, t.dataset.code)[+t.dataset.k]++;
+                    save();
+                    render();
+                    return;
+                }
+                if (t.classList.contains("minus") && view < CATS.length) {
+                    var v = get(view, t.dataset.code);
+                    if (v[+t.dataset.k] > 0) v[+t.dataset.k]--;
+                    save();
+                    render();
+                    return;
+                }
+            });
+            document
+                .getElementById("reset")
+                .addEventListener("click", function () {
+                    if (view === CATS.length) return;
+                    if (!armed) {
+                        armed = true;
+                        render();
+                        return;
+                    }
+                    data[view] = {};
+                    save();
+                    armed = false;
+                    render();
+                    msg("Cleared.");
+                });
+            // Rebuild response rows from the tallied counts (same distribution per item and category)
+            function toResps() {
+                var out = [];
+                CATS.forEach(function (c, ci) {
+                    var n = catMax(ci),
+                        seqs = {};
+                    ALL.forEach(function (it) {
+                        var v = get(ci, it[0]),
+                            q = [];
+                        [4, 3, 2, 1].forEach(function (r, k) {
+                            for (var j = 0; j < v[k]; j++) q.push(r);
+                        });
+                        seqs[it[0]] = q;
+                    });
+                    for (var r = 0; r < n; r++) {
+                        var a = {};
+                        ALL.forEach(function (it) {
+                            var x = seqs[it[0]][r];
+                            if (x) a[it[0]] = x;
+                        });
+                        out.push({ cat: ci, a: a });
+                    }
+                });
+                return out;
+            }
+            var resps = [];
+            /* ---------- Excel export: same workbook as the original template ---------- */
+            function colL(n) {
+                var s = "";
+                while (n > 0) {
+                    var m = (n - 1) % 26;
+                    s = String.fromCharCode(65 + m) + s;
+                    n = Math.floor((n - 1) / 26);
+                }
+                return s;
+            }
+            var HF = { bold: true, color: { argb: "FFFFFFFF" }, name: "Arial" },
+                HFILL = {
+                    type: "pattern",
+                    pattern: "solid",
+                    fgColor: { argb: "FF1F3864" },
+                };
+            var SFILL = {
+                    type: "pattern",
+                    pattern: "solid",
+                    fgColor: { argb: "FFD9E2F3" },
+                },
+                YFILL = {
+                    type: "pattern",
+                    pattern: "solid",
+                    fgColor: { argb: "FFFFF2CC" },
+                };
+            var TH = { style: "thin", color: { argb: "FF999999" } },
+                BD = { left: TH, right: TH, top: TH, bottom: TH };
+            var CTR = {
+                horizontal: "center",
+                vertical: "middle",
+                wrapText: true,
+            };
+            function build() {
+                var X = window.ExcelJS;
+                if (!X) throw new Error("ExcelJS did not load");
+                var wb = new X.Workbook();
+                wb.calcProperties = { fullCalcOnLoad: true };
+                var R0 = 5,
+                    R1 = Math.max(104, 4 + resps.length);
+                var sm = wb.addWorksheet("Summary"),
+                    ws = wb.addWorksheet("Responses"),
+                    bc = wb.addWorksheet("By Category"),
+                    ch = wb.addWorksheet("Chart");
+                // items with response column letters
+                var items = [],
+                    c = 3;
+                SECS.forEach(function (s) {
+                    s[1].forEach(function (it) {
+                        items.push({
+                            sec: s[0],
+                            code: it[0],
+                            txt: it[1],
+                            sub: it[2],
+                            col: colL(c),
+                        });
+                        c++;
+                    });
+                });
+                var lastCol = colL(c - 1);
+                // Responses
+                ws.getCell("A1").value =
+                    "RESPONSES – enter each evaluator's rating (1–4) per item; pick the category in column B";
+                ws.getCell("A1").font = { bold: true, size: 13, name: "Arial" };
+                ws.getCell("A2").value =
+                    "Rows were generated from tallied counts, so each column's totals are exact but ratings across one row are not one evaluator. 4 = Strongly Agree, 3 = Agree, 2 = Disagree, 1 = Strongly Disagree. Blank cells are ignored. Rows " +
+                    R0 +
+                    "–" +
+                    R1 +
+                    " (" +
+                    (R1 - R0 + 1) +
+                    " respondents) are included in all formulas.";
+                ws.getCell("A2").font = { italic: true, name: "Arial" };
+                ws.getCell("A4").value = "No.";
+                ws.getCell("B4").value = "Category";
+                items.forEach(function (it, i) {
+                    ws.getCell(4, 3 + i).value = it.code;
+                });
+                for (var cc = 1; cc < c; cc++) {
+                    var h = ws.getCell(4, cc);
+                    h.font = HF;
+                    h.fill = HFILL;
+                    h.alignment = CTR;
+                    h.border = BD;
+                }
+                for (var r = R0; r <= R1; r++) {
+                    var resp = resps[r - R0];
+                    var a = ws.getCell(r, 1);
+                    a.value = r - R0 + 1;
+                    a.alignment = CTR;
+                    a.border = BD;
+                    var b = ws.getCell(r, 2);
+                    b.border = BD;
+                    b.font = { color: { argb: "FF0000FF" }, name: "Arial" };
+                    b.dataValidation = {
+                        type: "list",
+                        allowBlank: true,
+                        formulae: ['"' + CATS.join(",") + '"'],
+                    };
+                    if (resp) b.value = CATS[resp.cat];
+                    items.forEach(function (it, i) {
+                        var cell = ws.getCell(r, 3 + i);
+                        cell.border = BD;
+                        cell.font = {
+                            color: { argb: "FF0000FF" },
+                            name: "Arial",
+                        };
+                        cell.alignment = CTR;
+                        cell.dataValidation = {
+                            type: "whole",
+                            operator: "between",
+                            formulae: [1, 4],
+                            showErrorMessage: true,
+                            errorTitle: "Invalid",
+                            error: "Enter 1, 2, 3 or 4 only.",
+                        };
+                        if (resp && resp.a[it.code])
+                            cell.value = resp.a[it.code];
+                    });
+                }
+                ws.getColumn(1).width = 6;
+                ws.getColumn(2).width = 24;
+                for (var k = 3; k < c; k++) ws.getColumn(k).width = 6;
+                ws.views = [{ state: "frozen", xSplit: 2, ySplit: 4 }];
+                // Summary
+                sm.getCell("A1").value =
+                    "SARIAYA CONSERVATIVE BAPTIST CHRISTIAN SCHOOL INC. – SOFTWARE QUALITY EVALUATION (ISO/IEC 25010)";
+                sm.getCell("A1").font = { bold: true, size: 13, name: "Arial" };
+                sm.getCell("A2").value =
+                    "Word-O-Matic: Web-Based Gamified Platform for Early Detection of Reading Difficulties";
+                sm.getCell("A2").font = { italic: true, name: "Arial" };
+                sm.getCell("A3").value = "Total respondents:";
+                sm.getCell("A3").font = { bold: true, name: "Arial" };
+                sm.getCell("C3").value = {
+                    formula: "COUNTA(Responses!B" + R0 + ":B" + R1 + ")",
+                };
+                sm.getCell("M4").value = "Scale (interval 0.75)";
+                sm.getCell("M4").font = { bold: true, name: "Arial" };
+                ["Lower", "Upper", "Interpretation"].forEach(function (t, j) {
+                    var x = sm.getCell(5, 13 + j);
+                    x.value = t;
+                    x.font = HF;
+                    x.fill = HFILL;
+                    x.alignment = CTR;
+                });
+                [
+                    [1, 1.75, "Strongly Disagree"],
+                    [1.76, 2.5, "Disagree"],
+                    [2.51, 3.25, "Agree"],
+                    [3.26, 4, "Strongly Agree"],
+                ].forEach(function (row, i) {
+                    row.forEach(function (v, j) {
+                        var x = sm.getCell(6 + i, 13 + j);
+                        x.value = v;
+                        x.border = BD;
+                        x.font =
+                            j < 2
+                                ? { color: { argb: "FF0000FF" }, name: "Arial" }
+                                : { name: "Arial" };
+                    });
+                });
+                [
+                    "Code",
+                    "Assessment Criteria",
+                    "Sub-characteristic",
+                    "SA (4)",
+                    "A (3)",
+                    "D (2)",
+                    "SD (1)",
+                    "N",
+                    "Mean",
+                    "Interpretation",
+                ].forEach(function (t, j) {
+                    var x = sm.getCell(5, 1 + j);
+                    x.value = t;
+                    x.font = HF;
+                    x.fill = HFILL;
+                    x.alignment = CTR;
+                    x.border = BD;
+                });
+                var row = 6,
+                    secRanges = [];
+                SECS.forEach(function (s) {
+                    var sc = sm.getCell(row, 1);
+                    sc.value = s[0];
+                    for (var q = 1; q <= 10; q++) {
+                        var y = sm.getCell(row, q);
+                        y.fill = SFILL;
+                        y.border = BD;
+                    }
+                    sc.font = { bold: true, name: "Arial" };
+                    row++;
+                    var first = row;
+                    items
+                        .filter(function (it) {
+                            return it.sec === s[0];
+                        })
+                        .forEach(function (it) {
+                            sm.getCell(row, 1).value = it.code;
+                            sm.getCell(row, 2).value = it.txt;
+                            sm.getCell(row, 3).value = it.sub;
+                            var rng =
+                                "Responses!" +
+                                it.col +
+                                "$" +
+                                R0 +
+                                ":" +
+                                it.col +
+                                "$" +
+                                R1;
+                            [4, 3, 2, 1].forEach(function (v, k) {
+                                sm.getCell(row, 4 + k).value = {
+                                    formula: "COUNTIF(" + rng + "," + v + ")",
+                                };
+                            });
+                            sm.getCell(row, 8).value = {
+                                formula: "SUM(D" + row + ":G" + row + ")",
+                            };
+                            sm.getCell(row, 9).value = {
+                                formula:
+                                    "IF(H" +
+                                    row +
+                                    '=0,"",(D' +
+                                    row +
+                                    "*4+E" +
+                                    row +
+                                    "*3+F" +
+                                    row +
+                                    "*2+G" +
+                                    row +
+                                    ")/H" +
+                                    row +
+                                    ")",
+                            };
+                            sm.getCell(row, 10).value = {
+                                formula:
+                                    "IF(I" +
+                                    row +
+                                    '="","",LOOKUP(I' +
+                                    row +
+                                    ",$M$6:$M$9,$O$6:$O$9))",
+                            };
+                            for (var q2 = 1; q2 <= 10; q2++) {
+                                var z = sm.getCell(row, q2);
+                                z.border = BD;
+                                z.font = { name: "Arial" };
+                                z.alignment = {
+                                    wrapText: true,
+                                    vertical: "middle",
+                                    horizontal:
+                                        q2 === 2 || q2 === 3
+                                            ? "left"
+                                            : "center",
+                                };
+                            }
+                            sm.getCell(row, 9).numFmt = "0.00";
+                            row++;
+                        });
+                    var last = row - 1;
+                    sm.getCell(row, 2).value = "Mean – " + s[0].slice(3);
+                    sm.getCell(row, 9).value = {
+                        formula:
+                            "IF(COUNT(I" +
+                            first +
+                            ":I" +
+                            last +
+                            ')=0,"",AVERAGE(I' +
+                            first +
+                            ":I" +
+                            last +
+                            "))",
+                    };
+                    sm.getCell(row, 10).value = {
+                        formula:
+                            "IF(I" +
+                            row +
+                            '="","",LOOKUP(I' +
+                            row +
+                            ",$M$6:$M$9,$O$6:$O$9))",
+                    };
+                    for (var q3 = 1; q3 <= 10; q3++) {
+                        var w = sm.getCell(row, q3);
+                        w.font = { bold: true, name: "Arial" };
+                        w.border = BD;
+                        w.fill = YFILL;
+                    }
+                    sm.getCell(row, 9).numFmt = "0.00";
+                    sm.getCell(row, 9).alignment = CTR;
+                    sm.getCell(row, 10).alignment = CTR;
+                    secRanges.push("I" + first + ":I" + last);
+                    row++;
+                });
+                row++;
+                sm.getCell(row, 2).value = "OVERALL MEAN (all criteria)";
+                sm.getCell(row, 9).value = {
+                    formula:
+                        "IF(COUNT(" +
+                        secRanges.join(",") +
+                        ')=0,"",AVERAGE(' +
+                        secRanges.join(",") +
+                        "))",
+                };
+                sm.getCell(row, 10).value = {
+                    formula:
+                        "IF(I" +
+                        row +
+                        '="","",LOOKUP(I' +
+                        row +
+                        ",$M$6:$M$9,$O$6:$O$9))",
+                };
+                for (var q4 = 1; q4 <= 10; q4++) {
+                    var o = sm.getCell(row, q4);
+                    o.font = {
+                        bold: true,
+                        name: "Arial",
+                        color: { argb: "FFFFFFFF" },
+                    };
+                    o.fill = HFILL;
+                    o.border = BD;
+                }
+                sm.getCell(row, 9).numFmt = "0.00";
+                sm.getCell(row, 9).alignment = CTR;
+                sm.getCell(row, 10).alignment = CTR;
+                [7, 70, 26, 8, 8, 8, 8, 6, 8, 18, 3, 3, 8, 8, 20].forEach(
+                    function (wd, i) {
+                        sm.getColumn(i + 1).width = wd;
+                    },
+                );
+                sm.views = [{ state: "frozen", ySplit: 5 }];
+                // By Category
+                bc.getCell("A1").value =
+                    "MEAN RATING PER CHARACTERISTIC, BY RESPONDENT CATEGORY";
+                bc.getCell("A1").font = { bold: true, size: 13, name: "Arial" };
+                ["Characteristic"]
+                    .concat(CATS)
+                    .concat(["All Respondents"])
+                    .forEach(function (t, j) {
+                        var x = bc.getCell(3, 1 + j);
+                        x.value = t;
+                        x.font = HF;
+                        x.fill = HFILL;
+                        x.alignment = CTR;
+                        x.border = BD;
+                    });
+                bc.getCell(4, 1).value = "No. of respondents";
+                bc.getCell(4, 1).font = { bold: true, name: "Arial" };
+                var catCount = CATS.length,
+                    allCol = 2 + catCount;
+                CATS.forEach(function (ct, j) {
+                    bc.getCell(4, 2 + j).value = {
+                        formula:
+                            "COUNTIF(Responses!$B$" +
+                            R0 +
+                            ":$B$" +
+                            R1 +
+                            "," +
+                            colL(2 + j) +
+                            "$3)",
+                    };
+                });
+                bc.getCell(4, allCol).value = {
+                    formula: "SUM(B4:" + colL(1 + catCount) + "4)",
+                };
+                for (var q5 = 1; q5 <= allCol; q5++) {
+                    var u = bc.getCell(4, q5);
+                    u.border = BD;
+                    u.alignment = CTR;
+                }
+                var rr = 5;
+                SECS.forEach(function (s) {
+                    var cs = items.filter(function (it) {
+                            return it.sec === s[0];
+                        }),
+                        blk =
+                            "Responses!$" +
+                            cs[0].col +
+                            "$" +
+                            R0 +
+                            ":$" +
+                            cs[cs.length - 1].col +
+                            "$" +
+                            R1;
+                    var cat = "Responses!$B$" + R0 + ":$B$" + R1;
+                    bc.getCell(rr, 1).value = s[0];
+                    for (var j = 0; j < catCount; j++) {
+                        var col = colL(2 + j);
+                        bc.getCell(rr, 2 + j).value = {
+                            formula:
+                                "IFERROR(SUMPRODUCT((" +
+                                cat +
+                                "=" +
+                                col +
+                                "$3)*" +
+                                blk +
+                                ")/SUMPRODUCT((" +
+                                cat +
+                                "=" +
+                                col +
+                                "$3)*(" +
+                                blk +
+                                '<>"")),"")',
+                        };
+                    }
+                    bc.getCell(rr, allCol).value = {
+                        formula:
+                            "IFERROR(SUM(" + blk + ")/COUNT(" + blk + '),"")',
+                    };
+                    for (var q6 = 1; q6 <= allCol; q6++) {
+                        var v = bc.getCell(rr, q6);
+                        v.border = BD;
+                        v.font = { name: "Arial" };
+                        if (q6 > 1) {
+                            v.numFmt = "0.00";
+                            v.alignment = CTR;
+                        }
+                    }
+                    rr++;
+                });
+                bc.getCell(rr, 1).value = "Overall";
+                for (var j2 = 0; j2 < catCount + 1; j2++) {
+                    var cl = colL(2 + j2);
+                    bc.getCell(rr, 2 + j2).value = {
+                        formula:
+                            "IFERROR(AVERAGE(" +
+                            cl +
+                            "5:" +
+                            cl +
+                            (rr - 1) +
+                            '),"")',
+                    };
+                }
+                for (var q7 = 1; q7 <= allCol; q7++) {
+                    var t2 = bc.getCell(rr, q7);
+                    t2.border = BD;
+                    t2.font = { bold: true, name: "Arial" };
+                    t2.fill = YFILL;
+                    if (q7 > 1) {
+                        t2.numFmt = "0.00";
+                        t2.alignment = CTR;
+                    }
+                }
+                bc.getColumn(1).width = 28;
+                for (var q8 = 2; q8 <= allCol; q8++)
+                    bc.getColumn(q8).width = 18;
+                bc.getRow(3).height = 32;
+                // Chart
+                // shortcut: data bars, not a chart object — ExcelJS 4.4 has no chart writer
+                var chartRows = SECS.map(function (s) {
+                    var vals = [];
+                    s[1].forEach(function (it) {
+                        resps.forEach(function (resp) {
+                            var v = resp.a[it[0]];
+                            if (v) vals.push(v);
+                        });
+                    });
+                    return [
+                        s[0],
+                        vals.length
+                            ? vals.reduce(function (a, b) {
+                                  return a + b;
+                              }, 0) / vals.length
+                            : null,
+                    ];
+                });
+                ch.getCell("A1").value = "MEAN RATING PER CHARACTERISTIC";
+                ch.getCell("A1").font = { bold: true, size: 13, name: "Arial" };
+                ch.getCell("A2").value =
+                    "Bars are scaled from 0 to 4 and coloured by interpretation.";
+                ch.getCell("A2").font = { italic: true, name: "Arial" };
+                ["Characteristic", "Mean", "Interpretation"].forEach(
+                    function (t, j) {
+                        var x = ch.getCell(4, 1 + j);
+                        x.value = t;
+                        x.font = HF;
+                        x.fill = HFILL;
+                        x.alignment = CTR;
+                        x.border = BD;
+                    },
+                );
+                chartRows.forEach(function (s, i) {
+                    var r2 = 5 + i,
+                        m = s[1];
+                    ch.getCell(r2, 1).value = s[0];
+                    ch.getCell(r2, 2).value = m === null ? "" : m;
+                    ch.getCell(r2, 3).value = interp(m);
+                    for (var q9 = 1; q9 <= 3; q9++) {
+                        var x2 = ch.getCell(r2, q9);
+                        x2.border = BD;
+                        x2.font = { name: "Arial" };
+                        x2.alignment = q9 === 1 ? { vertical: "middle" } : CTR;
+                    }
+                    ch.getCell(r2, 2).numFmt = "0.00";
+                    if (m !== null) {
+                        ch.addConditionalFormatting({
+                            ref: "B" + r2,
+                            rules: [
+                                {
+                                    type: "dataBar",
+                                    minLength: 0,
+                                    maxLength: 100,
+                                    cfvo: [
+                                        { type: "num", value: 0 },
+                                        { type: "num", value: 4 },
+                                    ],
+                                    color: { argb: barArgb(m) },
+                                },
+                            ],
+                        });
+                    }
+                });
+                ch.getColumn(1).width = 28;
+                ch.getColumn(2).width = 10;
+                ch.getColumn(3).width = 20;
+                var img = chartImage(chartRows);
+                if (img)
+                    ch.addImage(
+                        wb.addImage({
+                            base64: img.split(",")[1],
+                            extension: "png",
+                        }),
+                        {
+                            tl: { col: 0, row: 14 },
+                            ext: { width: 860, height: 360 },
+                        },
+                    );
+                return wb;
+            }
+            document
+                .getElementById("export")
+                .addEventListener("click", async function () {
+                    var btn = this;
+                    btn.disabled = true;
+                    try {
+                        resps = toResps();
+                        var wb = build(),
+                            buf = await wb.xlsx.writeBuffer();
+                        var dl =
+                            typeof window.claude !== "undefined" &&
+                            window.claude &&
+                            window.claude.use
+                                ? await window.claude.use("downloads")
+                                : null;
+                        if (dl) {
+                            var res = await dl.save({
+                                filename: "ISO25010_Tabulation.xlsx",
+                                data: new Blob([buf], {
+                                    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                }),
+                            });
+                            msg(
+                                res && res.status === "saved"
+                                    ? "Excel file saved."
+                                    : "Done.",
+                            );
+                            return;
+                        }
+                        var url = URL.createObjectURL(
+                            new Blob([buf], {
+                                type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            }),
+                        );
+                        var a = document.createElement("a");
+                        a.href = url;
+                        a.download = "ISO25010_Tabulation.xlsx";
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(function () {
+                            URL.revokeObjectURL(url);
+                        }, 1000);
+                        msg("Excel file downloaded.");
+                    } catch (err) {
+                        var code = err && err.code;
+                        msg(
+                            code === "declined"
+                                ? "Download cancelled."
+                                : code === "host_unavailable"
+                                  ? "This app cannot save files. Open the page in a browser or on a computer."
+                                  : "Could not create the file: " +
+                                    ((err && err.message) ||
+                                        code ||
+                                        "unknown error"),
+                        );
+                    } finally {
+                        btn.disabled = !totalAny();
+                    }
+                });
+            render();
+        </script>
+    </body>
+</html>

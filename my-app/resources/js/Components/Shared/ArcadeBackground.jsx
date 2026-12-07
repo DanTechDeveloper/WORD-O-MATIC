@@ -50,10 +50,6 @@ export default function ArcadeBackground() {
                             0%, 100% { transform: scaleY(0.3); }
                             50%      { transform: scaleY(1); }
                         }
-                        @media (prefers-reduced-motion: reduce) {
-                            .arcade-scanlines { opacity: 0.6 !important; }
-                            .arcade-shape, .arcade-eqbar { animation: none !important; opacity: 0.3 !important; }
-                        }
                     `}
                 </style>
                 <div className="arcade-scanlines absolute inset-0 opacity-40" />

@@ -63,13 +63,13 @@ badges earned while a student was logged out still count. Props passed from `Tea
 | Story Explorer | `story-explorer` | paragraph | Completion | `paragraph_completion` | 50 | Complete 50% of Story Quest |
 | Story Master | `story-master` | paragraph | Completion | `paragraph_completion` | 100 | Complete 100% of Story Quest |
 | Word Blast Finisher | `word-blast-finisher` | word | Completion | `word_completion` | 100 | Complete 100% of Word Blast |
-| Sentence Star | `sentence-star` | paragraph | Sentence | `best_sentence` | 5 | Get 5 correct in a single sentence |
+| Sentence Star | `sentence-star` | paragraph | Sentence | `best_sentence` | 4 | Get 4 correct in a single sentence |
 | On Fire | `on-fire` | word | Streak | `streak` | 3 | Get 3 correct in a row (Word Blast sessions only) |
 | Blazing Streak | `blazing-streak` | word | Streak | `streak` | 5 | Get 5 correct in a row (Word Blast sessions only) |
 | Unstoppable | `unstoppable` | word | Streak | `streak` | 7 | Get 7 correct in a row (Word Blast sessions only) |
 | Story Streak | `story-streak` | paragraph | Streak | `story_streak` | 3 | Get 3 correct words in a row while reading a story |
 | Story Streaker | `story-streaker` | paragraph | Streak | `story_streak` | 5 | Get 5 correct words in a row while reading a story |
-| Story Legend | `story-legend` | paragraph | Streak | `story_streak` | 8 | Get 8 correct words in a row while reading a story |
+| Story Legend | `story-legend` | paragraph | Streak | `story_streak` | 7 | Get 7 correct words in a row while reading a story |
 | Clear Speaker | `clear-speaker` | shared | Accuracy | `accuracy` | 80 | Get 80% accuracy in a single game (either mode) |
 | Perfect Round | `perfect-round` | shared | Accuracy | `accuracy` | 100 | Get 100% accuracy in a single game (either mode) |
 | Tutorial Complete | `tutorial-complete` | shared | Onboarding | `action` | — | Finish both tutorial modes |
@@ -81,7 +81,7 @@ Mode lives in the `badges.mode` column (seed truth; `Badges.jsx` sections group 
 
 **Do not reintroduce the forced-zero.** `StudentController::finishRound` used to write `streak = 0` for every paragraph round on the belief that Story Quest had no streak mechanic. It has one (`useStoryQuestEngine` `maxStreakRef`, which the header chip and shake tiers have driven for a while), so the zero silently discarded each round's peak. The clamp `min($request->streak, $wordsSmashed + 1)` now applies to **both** modes — the client is still never trusted.
 
-Both ladder thresholds mirror the client's own shake tiers where they overlap (word: 3/5/7 vs `>=2`/`>=5`; story: 3/5/8 vs `>=2`/`>=5`/`>=8`), so a badge lands where the kid already *felt* the streak. Re-tune the story tiers only alongside those tiers in `useStoryQuestEngine` — a badge threshold with no matching client signal is a kid chasing a number they never saw.
+Both ladders are capped by the curriculum: word 3/5/7 (10-word modules) and story 3/5/7 (the 7-word final paragraph). Sentence Star is 4 because the longest sentence is 4 words. `BadgeThresholdReachabilityTest` fails if a future content edit pushes a threshold above what the content can produce. The client's story shake tiers remain `>=2`/`>=5`/`>=8` — the intense tier is a feel signal, not a badge threshold.
 
 **The header chip and the badge read the same value.** A streak's *display* and its *award* come from one source — the peak (`maxStreakRef` in SQ, `maxStreakRef` in core). Both mode engines hold the end-of-round chip off the peak, never off the running streak: a round that ran an 8-streak and then missed its last word resets the running streak to 0, so reading it would show "WARM!" for the one round that just earned a streak badge. `resetStreak()` must never clear the peak — that is what makes it a peak.
 

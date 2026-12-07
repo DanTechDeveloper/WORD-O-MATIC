@@ -1015,12 +1015,51 @@ class BadgeTest extends TestCase
 
         (new BadgeService)->checkGameplayBadges($user, $session->id, 100.0);
 
-        // Cumulative ladder: 5 clears the 3 and 5 tiers, not the 8.
+        // Cumulative ladder: 5 clears the 3 and 5 tiers, not the 7.
         $this->assertTrue($this->hasBadge($user, 'story-streak'));
         $this->assertTrue($this->hasBadge($user, 'story-streaker'));
         $this->assertFalse($this->hasBadge($user, 'story-legend'));
         // Word Blast ladder untouched.
         $this->assertFalse($this->hasBadge($user, 'on-fire'));
+    }
+
+    public function test_story_legend_awards_at_the_seeded_seven_threshold(): void
+    {
+        // The curriculum's longest paragraph is 7 words (Chapter 10), so the
+        // top story badge must be reachable at 7 — not 8.
+        $this->seed(\Database\Seeders\BadgesSeeder::class);
+        $paraModule = ParagraphModule::create([
+            'level' => 1, 'title' => 'Para', 'content' => 'The cat naps the dog.', 'is_tutorial' => false,
+        ]);
+        [$user] = $this->makeStudent('SQ Legend');
+
+        $session = GameSession::create([
+            'user_id' => $user->id, 'module_id' => $paraModule->id, 'module_type' => 'paragraph',
+            'score' => 7, 'accuracy' => 100, 'streak' => 7, 'is_deadline_hit' => false,
+        ]);
+
+        (new BadgeService)->checkGameplayBadges($user, $session->id, 100.0);
+
+        $this->assertTrue($this->hasBadge($user, 'story-legend'));
+        $this->assertTrue($this->hasBadge($user, 'story-streaker'));
+    }
+
+    public function test_sentence_star_awards_at_the_seeded_four_threshold(): void
+    {
+        // The longest sentence is 4 words (Chapter 10), so 4 must earn it.
+        $this->seed(\Database\Seeders\BadgesSeeder::class);
+        $paraModule = $this->makeParagraphModuleWithWords(1, ['Camp', 'fire', 'burns', 'We', 'drop', 'the', 'gear']);
+        [$user] = $this->makeStudent('Sentence Star Seeded');
+
+        $session = GameSession::create([
+            'user_id' => $user->id, 'module_id' => $paraModule->id, 'module_type' => 'paragraph',
+            'score' => 7, 'accuracy' => 100, 'streak' => 7, 'is_deadline_hit' => false,
+            'sentence_scores' => [3, 4],
+        ]);
+
+        (new BadgeService)->checkGameplayBadges($user, $session->id, 100.0);
+
+        $this->assertTrue($this->hasBadge($user, 'sentence-star'));
     }
 
     public function test_story_streak_ignores_deadline_hit_sessions(): void
