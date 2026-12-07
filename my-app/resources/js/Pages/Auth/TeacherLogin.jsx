@@ -77,43 +77,45 @@ export default function TeacherLogin() {
                         </div>
 
                         <div className="space-y-2">
-                            <div className="flex items-center justify-between ml-2">
-                                <label
-                                    htmlFor="password"
-                                    className="text-sm font-black uppercase tracking-widest text-on-surface-variant"
-                                >
-                                    Password:
-                                </label>
+                            <label
+                                htmlFor="password"
+                                className="text-sm font-black uppercase tracking-widest text-on-surface-variant ml-2"
+                            >
+                                Password:
+                            </label>
+                            <div className="relative">
+                                <input
+                                    id="password"
+                                    name="password"
+                                    type={showPassword ? "text" : "password"}
+                                    autoComplete="current-password"
+                                    aria-invalid={
+                                        errors.password ? "true" : undefined
+                                    }
+                                    aria-describedby={
+                                        errors.password
+                                            ? "password-error"
+                                            : undefined
+                                    }
+                                    className="w-full p-5 pr-14 bg-surface-container-lowest border-4 border-outline rounded-2xl tactile-input text-on-surface font-bold focus:border-accent outline-none transition-colors placeholder:text-on-surface-variant/70"
+                                    placeholder="••••••••"
+                                    value={data.password}
+                                    onChange={(e) =>
+                                        setData("password", e.target.value)
+                                    }
+                                />
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword((v) => !v)}
-                                    className={`text-xs font-black uppercase tracking-widest text-on-surface-variant hover:text-accent transition-colors rounded px-2 py-1 ${focusRing}`}
-                                aria-pressed={showPassword}
-                                aria-label={showPassword ? "Hide password" : "Show password"}
+                                    className={`absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-accent transition-colors rounded p-1 ${focusRing}`}
+                                    aria-pressed={showPassword}
+                                    aria-label={showPassword ? "Hide password" : "Show password"}
                                 >
-                                    {showPassword ? "Hide" : "Show"}
+                                    <span className="material-symbols-outlined text-2xl" aria-hidden="true">
+                                        {showPassword ? "visibility_off" : "visibility"}
+                                    </span>
                                 </button>
                             </div>
-                            <input
-                                id="password"
-                                name="password"
-                                type={showPassword ? "text" : "password"}
-                                autoComplete="current-password"
-                                aria-invalid={
-                                    errors.password ? "true" : undefined
-                                }
-                                aria-describedby={
-                                    errors.password
-                                        ? "password-error"
-                                        : undefined
-                                }
-                                className="w-full p-5 bg-surface-container-lowest border-4 border-outline rounded-2xl tactile-input text-on-surface font-bold focus:border-accent outline-none transition-colors placeholder:text-on-surface-variant/70"
-                                placeholder="••••••••"
-                                value={data.password}
-                                onChange={(e) =>
-                                    setData("password", e.target.value)
-                                }
-                            />
                             {errors.password && (
                                 <p
                                     id="password-error"
