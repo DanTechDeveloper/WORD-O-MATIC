@@ -371,6 +371,7 @@ class ReportService
             $hardestSqWord = $this->hardestWordFrom($sq, 'sq');
 
             return [
+                'id' => $user->id,
                 'name' => $user->name,
                 'student_id' => $user->student_id,
                 'section' => $user->student?->section ?? '',

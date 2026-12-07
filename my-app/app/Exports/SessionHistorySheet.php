@@ -37,6 +37,11 @@ class SessionHistorySheet implements FromCollection, WithColumnWidths, WithHeadi
 
     public function collection()
     {
+        $studentIds = collect($this->students)->pluck('id')->filter()->values()->all();
+        if (empty($studentIds)) {
+            return collect();
+        }
+
         $tutorialWordIds = WordModule::where('is_tutorial', true)->pluck('id')->all();
         $tutorialParaIds = ParagraphModule::where('is_tutorial', true)->pluck('id')->all();
 
@@ -44,7 +49,7 @@ class SessionHistorySheet implements FromCollection, WithColumnWidths, WithHeadi
         $wordModules = WordModule::select('id', 'level', 'title')->get()->keyBy('id');
         $paraModules = ParagraphModule::select('id', 'level', 'title')->get()->keyBy('id');
 
-        $rows = GameSession::with('user')->orderByDesc('created_at')->get()->map(function ($session) use ($tutorialWordIds, $tutorialParaIds, $wordModules, $paraModules) {
+        $rows = GameSession::with('user')->whereIn('user_id', $studentIds)->orderByDesc('created_at')->get()->map(function ($session) use ($tutorialWordIds, $tutorialParaIds, $wordModules, $paraModules) {
             if (($session->module_type === 'word' && in_array($session->module_id, $tutorialWordIds, true))
                 || ($session->module_type === 'paragraph' && in_array($session->module_id, $tutorialParaIds, true))) {
                 return null;

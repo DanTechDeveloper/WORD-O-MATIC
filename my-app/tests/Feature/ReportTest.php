@@ -1215,7 +1215,7 @@ class ReportTest extends TestCase
         ]);
         $playedAt = $session->created_at;
 
-        $sheet = new SessionHistorySheet([]);
+        $sheet = new SessionHistorySheet([['id' => $student->id]]);
         $collection = $sheet->collection();
 
         $this->assertCount(1, $collection);
@@ -1254,7 +1254,7 @@ class ReportTest extends TestCase
             'created_at' => now(),
         ]);
 
-        $sheet = new SessionHistorySheet([]);
+        $sheet = new SessionHistorySheet([['id' => $student->id]]);
         $collection = $sheet->collection();
 
         $this->assertCount(1, $collection);
@@ -1297,7 +1297,7 @@ class ReportTest extends TestCase
             'created_at' => now(),
         ]);
 
-        $sheet = new SessionHistorySheet([]);
+        $sheet = new SessionHistorySheet([['id' => $student->id]]);
         $collection = $sheet->collection();
 
         $this->assertCount(1, $collection);
@@ -1395,5 +1395,27 @@ class ReportTest extends TestCase
             return $row['hardestWbWord'] === 'ALPHA'
                 && $row['hardestWbModule'] === 'Level 1: AlphaMod';
         });
+    }
+
+    public function test_session_history_export_excludes_other_teachers_students(): void
+    {
+        $otherTeacher = User::factory()->create(['role' => 'teacher']);
+        $otherStudent = User::factory()->create(['name' => 'Other Student', 'role' => 'student']);
+        StudentProfile::factory()->for($otherStudent)->create(['teacher_id' => $otherTeacher->id, 'section' => 'B']);
+
+        $ownModule = WordModule::create(['level' => 1, 'title' => 'Mine', 'is_tutorial' => false, 'teacher_id' => $this->teacher->id]);
+        $otherModule = WordModule::create(['level' => 1, 'title' => 'Theirs', 'is_tutorial' => false, 'teacher_id' => $otherTeacher->id]);
+
+        GameSession::create(['user_id' => $this->student->id, 'module_id' => $ownModule->id, 'module_type' => 'word', 'score' => 5, 'accuracy' => 80, 'streak' => 1]);
+        GameSession::create(['user_id' => $otherStudent->id, 'module_id' => $otherModule->id, 'module_type' => 'word', 'score' => 1, 'accuracy' => 10, 'streak' => 0]);
+
+        $sheet = new \App\Exports\SessionHistorySheet([
+            ['id' => $this->student->id, 'name' => $this->student->name],
+        ]);
+
+        $rows = $sheet->collection();
+
+        $this->assertCount(1, $rows);
+        $this->assertSame('Test Student', $rows->first()[0]);
     }
 }
