@@ -57,9 +57,12 @@ class ReportController extends Controller
         ];
         $students = $students->toArray();
 
+        $deadlineTs = $this->reportService->deadline($teacherId);
+
         return Inertia::render('Teacher/Reports', [
             'grouped' => $grouped,
             'deadline' => Setting::getValue('report_deadline', null, $teacherId),
+            'deadlineIsPast' => (bool) $deadlineTs?->isPast(),
         ]);
     }
 

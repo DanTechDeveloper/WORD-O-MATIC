@@ -434,6 +434,55 @@ describe("useDeepgramRecognition — restart policy, token retry, error teardown
         vi.useRealTimers();
     });
 
+    test("an online recovery after give-up gets a fresh quick-death ladder", async () => {
+        const { useHook } = await loadHook();
+        const stubs = stubBrowser();
+        const props = baseProps();
+        await renderOpen(stubs, props, useHook);
+
+        vi.useFakeTimers();
+        const backoffs = [1000, 2000, 3000];
+        for (let d = 0; d < 3; d++) {
+            await act(async () => {
+                dg.conns[d].handlers.close();
+                vi.advanceTimersByTime(100);
+            });
+            await act(async () => {
+                vi.advanceTimersByTime(backoffs[d]);
+            });
+            await act(async () => {});
+        }
+        await act(async () => {
+            dg.conns[3].handlers.close();
+            vi.advanceTimersByTime(100);
+        });
+        await act(async () => {});
+        expect(props.onRestartFailed).toHaveBeenCalledTimes(1);
+        expect(dg.conns.length).toBe(4);
+
+        // Network comes back — hook should reconnect (fresh attempt).
+        await act(async () => {
+            window.dispatchEvent(new Event("online"));
+        });
+        await act(async () => {});
+        expect(dg.conns.length).toBe(5);
+
+        // That recovered conn dies quickly (<10s). It must NOT give up
+        // immediately — it should get a fresh ladder (retry #1).
+        await act(async () => {
+            dg.conns[4].handlers.close();
+            vi.advanceTimersByTime(100);
+        });
+        await act(async () => {});
+        expect(props.onRestartFailed).toHaveBeenCalledTimes(1);
+        await act(async () => {
+            vi.advanceTimersByTime(1000);
+        });
+        await act(async () => {});
+        expect(dg.conns.length).toBe(6);
+        vi.useRealTimers();
+    });
+
     test("a healthy long-lived conn resets the quick-death streak", async () => {
         const { useHook } = await loadHook();
         const stubs = stubBrowser();

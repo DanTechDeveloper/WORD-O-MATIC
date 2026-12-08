@@ -72,6 +72,7 @@ class ReportDeadlineTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('Teacher/Reports')
                 ->where('deadline', null)
+                ->where('deadlineIsPast', false)
             );
     }
 
@@ -93,6 +94,7 @@ class ReportDeadlineTest extends TestCase
         $response->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Teacher/Reports')
+                ->where('deadlineIsPast', false)
             );
     }
 

@@ -26,6 +26,23 @@ export default function OfflineGuard() {
     // without ever gating a child.
     const RECOVERY_PROBE_MS = 8000;
 
+    // ponytail: the celebration lives in confirmRestored() and BOTH this and
+    // the RETRY button go through it. It used to be inline in handleRetry
+    // only, so an automatic reconnect just called setOffline(false) and the
+    // "Connected!" modal appeared and vanished with no acknowledgement —
+    // on every page, and on the 5 polling teacher pages the modal often is
+    // not even open, so the teacher got nothing at all. One body, two
+    // callers, and the two paths cannot drift apart again.
+    //
+    // No clearTimeout here on purpose: `raise`, blockOfflineVisit and the
+    // effect cleanup already cancel a pending dismiss, so a drop during
+    // the 1.2s window keeps the modal open. offlineGuard.test.js counts
+    // those three sites — a fourth would be dead weight.
+    const confirmRestored = () => {
+        setStatus("restored");
+        timer.current = setTimeout(() => setOffline(false), 1200);
+    };
+
     useEffect(() => {
         // ponytail: one raise, two reasons. Every trigger does the same four
         // things, so they share a body instead of four near-copies drifting.
@@ -62,22 +79,6 @@ export default function OfflineGuard() {
         // render, and without a state change the copy would stay on the
         // wrong-diagnosis branch.
         //
-        // ponytail: the celebration lives in confirmRestored() and BOTH this and
-        // the RETRY button go through it. It used to be inline in handleRetry
-        // only, so an automatic reconnect just called setOffline(false) and the
-        // "Connected!" modal appeared and vanished with no acknowledgement —
-        // on every page, and on the 5 polling teacher pages the modal often is
-        // not even open, so the teacher got nothing at all. One body, two
-        // callers, and the two paths cannot drift apart again.
-        //
-        // No clearTimeout here on purpose: `raise`, blockOfflineVisit and the
-        // effect cleanup already cancel a pending dismiss, so a drop during
-        // the 1.2s window keeps the modal open. offlineGuard.test.js counts
-        // those three sites — a fourth would be dead weight.
-        const confirmRestored = () => {
-            setStatus("restored");
-            timer.current = setTimeout(() => setOffline(false), 1200);
-        };
         const goOnline = () => {
             probe(RECOVERY_PROBE_MS).then((ok) => {
                 if (ok) confirmRestored();

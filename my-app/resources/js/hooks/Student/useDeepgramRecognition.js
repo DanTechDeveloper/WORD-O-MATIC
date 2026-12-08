@@ -669,6 +669,10 @@ export function useDeepgramRecognition({
         const onBackOnline = () => {
             clearTimeout(timerRefs.current.restart);
             setSocketReady(false);
+            // ponytail: network came back = fresh chance. A previous 3-quick-death
+            // give-up must not poison this recovery (otherwise the first quick
+            // close after a successful reconnect gives up immediately).
+            timeoutRefs.current.restartCount = 0;
             // ponytail: the link went down and came back, so ANY socket still
             // in connRef is presumed dead. The browser does not fire `close` on
             // a half-open WebSocket until TCP times out (~minutes), so connRef

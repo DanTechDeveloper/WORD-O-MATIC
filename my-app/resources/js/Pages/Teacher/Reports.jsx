@@ -24,7 +24,7 @@ const STATUS_CONFIG = {
     in_progress: { label: "In Progress", color: "bg-quest", border: "border-quest", text: "text-quest", bg: "bg-quest/10" },
 };
 
-export default function Reports({ grouped, flash, deadline, errors }) {
+export default function Reports({ grouped, flash, deadline, deadlineIsPast = false, errors }) {
     const { teacher } = usePage().props;
     const hasTeacherEmail = !!teacher?.has_email;
     const [selectedIds, setSelectedIds] = useState(new Set());
@@ -34,7 +34,8 @@ export default function Reports({ grouped, flash, deadline, errors }) {
     const [savingDeadline, setSavingDeadline] = useState(false);
 
     const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-    const isPastDeadline = deadlineValue && new Date(deadlineValue) <= new Date();
+    // Server is the clock source (Asia/Manila) — laptop clock changes must not flip this.
+    const isPastDeadline = !!deadlineIsPast;
     const isDeadlineSet = !!deadlineValue;
     const isDeadlineSaved = !!deadline;
     const deadlineDate = deadlineValue ? new Date(deadlineValue) : null;
