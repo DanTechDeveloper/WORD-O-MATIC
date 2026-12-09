@@ -94,7 +94,7 @@ export default function AvatarSpeechBubble({
             )}
             <button
                 onClick={onClick}
-                className={`${isToast ? "flex-1 " : ""}bg-surface-container-high rounded-3xl shadow-[6px_6px_0_0_#7000ff] border-2 ${accent.border} cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform duration-150 text-center animate-fade-in motion-reduce:transition-none ${isMini ? "px-6 sm:px-7 py-4 sm:py-5 min-w-[260px] sm:min-w-[300px] max-w-[340px] sm:max-w-[400px]" : isToast ? "px-4 py-3 min-w-0 max-w-none flex flex-row items-center gap-3 text-left" : "px-7 sm:px-12 py-5 sm:py-7 min-w-[300px] sm:min-w-[340px] max-w-[92vw] sm:max-w-[520px]"}`}
+                className={`${isToast ? "flex-1 " : ""}bg-surface-container-high rounded-3xl shadow-[6px_6px_0_0_#7000ff] border-2 ${accent.border} cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-transform duration-150 text-center animate-fade-in-soft ${isMini ? "px-6 sm:px-7 py-4 sm:py-5 min-w-[260px] sm:min-w-[300px] max-w-[340px] sm:max-w-[400px]" : isToast ? "px-4 py-3 min-w-0 max-w-none flex flex-row items-center gap-3 text-left" : "px-7 sm:px-12 py-5 sm:py-7 min-w-[300px] sm:min-w-[340px] max-w-[92vw] sm:max-w-[520px]"}`}
             >
                 <p className={`${isMini ? "text-2xl sm:text-3xl" : isToast ? "text-base" : "text-3xl sm:text-4xl"} font-black uppercase tracking-tight text-on-surface flex items-center ${isToast ? "justify-start" : "justify-center"} gap-2`}>
                     <span className={`material-symbols-outlined ${isMini ? "text-2xl sm:text-3xl" : isToast ? "text-lg" : "text-4xl"}`} aria-hidden="true">{emoji}</span>
@@ -108,7 +108,7 @@ export default function AvatarSpeechBubble({
                     min-w-[300px] − px-7 at the mobile max-w-[92vw] — one step
                     bigger and the line overflows a 320px phone. */}
                 {promptVisible && (
-                    <p className={`mt-3 sm:mt-4 flex items-center justify-center gap-2 whitespace-nowrap leading-none font-mono font-black uppercase tracking-tight animate-pulse motion-reduce:animate-none ${accent.text} ${isMini ? "text-xl sm:text-2xl md:text-3xl" : "text-2xl sm:text-3xl md:text-4xl"}`}>
+                    <p className={`mt-3 sm:mt-4 flex items-center justify-center gap-2 whitespace-nowrap leading-none font-mono font-black uppercase tracking-tight animate-pulse ${accent.text} ${isMini ? "text-xl sm:text-2xl md:text-3xl" : "text-2xl sm:text-3xl md:text-4xl"}`}>
                         <span
                             className={`material-symbols-outlined ${isMini ? "text-lg sm:text-xl" : "text-xl sm:text-2xl"}`}
                             aria-hidden="true"
@@ -123,7 +123,7 @@ export default function AvatarSpeechBubble({
                 <img
                     src={bodyUrl}
                     alt="Your avatar guide"
-                    className={`${isMini ? "w-24 xs:w-28 sm:w-32 md:w-40 max-h-[30vh] sm:max-h-[32vh]" : "w-36 xs:w-44 sm:w-56 md:w-72 lg:w-96 max-h-[38vh] sm:max-h-[42vh]"} h-auto object-contain animate-bounce-slow motion-reduce:animate-none`}
+                    className={`${isMini ? "w-24 xs:w-28 sm:w-32 md:w-40 max-h-[30vh] sm:max-h-[32vh]" : "w-36 xs:w-44 sm:w-56 md:w-72 lg:w-96 max-h-[38vh] sm:max-h-[42vh]"} h-auto object-contain animate-bounce-slow`}
                     style={{ filter: "drop-shadow(0 0 20px rgba(112,0,255,0.2))" }}
                 />
             )}

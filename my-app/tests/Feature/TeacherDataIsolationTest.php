@@ -7,6 +7,7 @@ use App\Models\StudentBadges;
 use App\Models\StudentProfile;
 use App\Models\StudentWordMastery;
 use App\Models\User;
+use App\Models\Word;
 use App\Models\WordModule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -185,6 +186,38 @@ class TeacherDataIsolationTest extends TestCase
         DB::table('students')->where('user_id', $sa->id)->update(['updated_at' => now()->addMinutes(2)]);
         $res = $this->actingAs($a)->getJson('/teacher/live-stats?since=' . urlencode($since));
         $this->assertTrue($res->json('changed'), 'Own student activity must move the watermark.');
+    }
+
+    public function test_live_watermark_ignores_other_teachers_mastery_writes(): void
+    {
+        $a = $this->makeTeacher('Teacher A');
+        $b = $this->makeTeacher('Teacher B');
+        $this->makeStudent($a, 'Alice Own');
+        $sb = $this->makeStudent($b, 'Bob Other');
+
+        $module = WordModule::create(['teacher_id' => $b->id, 'level' => 1, 'title' => 'B Mod', 'is_tutorial' => false]);
+        $word = Word::create(['word_module_id' => $module->id, 'word' => 'cat', 'position' => 1]);
+        $mastery = StudentWordMastery::create([
+            'user_id' => $sb->id,
+            'word_id' => $word->id,
+            'status' => 'training',
+            'failed_attempts' => 0,
+        ]);
+
+        $sinceA = $this->actingAs($a)->getJson('/teacher/live-stats')->json('watermark');
+        $sinceB = $this->actingAs($b)->getJson('/teacher/live-stats')->json('watermark');
+
+        $this->travel(2)->seconds();
+        $mastery->increment('failed_attempts');
+
+        $this->assertFalse(
+            $this->actingAs($a)->getJson('/teacher/live-stats?since=' . urlencode($sinceA))->json('changed'),
+            "Other teacher's mastery must not move this teacher's watermark."
+        );
+        $this->assertTrue(
+            $this->actingAs($b)->getJson('/teacher/live-stats?since=' . urlencode($sinceB))->json('changed'),
+            'Own mastery must move the watermark — proves the write is non-vacuous.'
+        );
     }
 
     public function test_dashboard_counts_only_own_students(): void

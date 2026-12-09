@@ -1,9 +1,12 @@
 import { Head, Link } from "@inertiajs/react";
+import { useEffect } from "react";
 import DashboardLayout from "@/Layouts/Student/DashboardLayout";
 import DeadlineBanner from "@/Components/DeadlineBanner";
 import BackButton from "@/Components/Student/BackButton";
 import PageHeader from "@/Components/Student/PageHeader";
 import ProgressBar from "@/Components/Student/ProgressBar";
+import useDeadlineStatus from "@/hooks/Student/useDeadlineStatus";
+import { clearBadgeUnseen } from "@/utils/badgeUnseen";
 
 const PALETTE = {
     accent: { bg: "bg-accent", text: "text-background", border: "border-accent", title: "text-accent" },
@@ -107,6 +110,8 @@ function LockedBadgeCard({ badge }) {
 }
 
 export default function Badges({ badges, tutorialSkipped = false, wordTutorialDone = false, speakTutorialDone = false }) {
+    const deadlineClosed = useDeadlineStatus();
+    useEffect(() => { clearBadgeUnseen(); }, []);
 
     const dynamicAchievements = (badges || []).map((badge) => {
         const ui = BADGE_UI_CONFIG[badge.slug] || BADGE_UI_CONFIG.default;
@@ -146,7 +151,7 @@ export default function Badges({ badges, tutorialSkipped = false, wordTutorialDo
 
             <DeadlineBanner />
 
-            {tutorialSkipped && (
+            {tutorialSkipped && !deadlineClosed && (
                 <div className="mb-6 bg-amber-500/15 border-2 border-amber-400/40 rounded-2xl px-5 py-4 flex items-start gap-3">
                     <span className="material-symbols-outlined text-amber-400 text-2xl shrink-0 mt-0.5" style={{ fontVariationSettings: "'FILL' 1" }}>info</span>
                     <div className="flex-1">

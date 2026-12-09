@@ -6,6 +6,7 @@ use App\Models\Badges;
 use App\Models\GameSession;
 use App\Models\ParagraphModule;
 use App\Models\ParagraphWord;
+use App\Models\Setting;
 use App\Models\StudentBadges;
 use App\Models\StudentParagraphMastery;
 use App\Models\StudentParagraphProgress;
@@ -160,6 +161,51 @@ class BadgeTest extends TestCase
         ]);
 
         $this->assertTrue($this->hasBadge($user, 'tutorial-complete'));
+    }
+
+    public function test_student_does_not_get_tutorial_complete_on_login_after_deadline(): void
+    {
+        $this->seedBadges();
+        Setting::setValue('report_deadline', now()->subMinute()->format('Y-m-d H:i:s'));
+
+        $user = User::factory()->create([
+            'name' => 'Tutorial Late',
+            'pin' => '1234',
+            'role' => 'student',
+        ]);
+        StudentProfile::factory()->for($user)->create([
+            'avatar' => '/images/avatars/ana/head.png',
+            'tutorial_completed_at' => now(),
+        ]);
+
+        $this->post('/', [
+            'name' => 'Tutorial Late',
+            'pin' => '1234',
+        ]);
+
+        $this->assertFalse($this->hasBadge($user, 'tutorial-complete'));
+    }
+
+    public function test_student_with_avatar_does_not_get_profile_pioneer_on_login_after_deadline(): void
+    {
+        $this->seedBadges();
+        Setting::setValue('report_deadline', now()->subMinute()->format('Y-m-d H:i:s'));
+
+        $user = User::factory()->create([
+            'name' => 'Avatar Late',
+            'pin' => '1234',
+            'role' => 'student',
+        ]);
+        StudentProfile::factory()->for($user)->create([
+            'avatar' => '/images/avatars/juan/head.png',
+        ]);
+
+        $this->post('/', [
+            'name' => 'Avatar Late',
+            'pin' => '1234',
+        ])->assertSessionMissing('new_badges');
+
+        $this->assertFalse($this->hasBadge($user, 'profile-pioneer'));
     }
 
     public function test_student_gets_first_steps_on_login(): void
@@ -438,6 +484,65 @@ class BadgeTest extends TestCase
         $slugs = collect($awarded)->pluck('slug')->sort()->values()->all();
 
         $this->assertSame(['profile-pioneer', 'tutorial-complete'], $slugs);
+    }
+
+    public function test_check_all_eligible_does_not_award_tutorial_complete_after_deadline(): void
+    {
+        $this->seedBadges();
+        Setting::setValue('report_deadline', now()->subMinute()->format('Y-m-d H:i:s'));
+        [$user] = $this->makeStudent('Late Tutorial');
+        $user->student->update(['tutorial_completed_at' => now()]);
+
+        $awarded = (new BadgeService)->checkAllEligibleBadges($user);
+        $slugs = collect($awarded)->pluck('slug')->all();
+
+        $this->assertNotContains('tutorial-complete', $slugs);
+        $this->assertFalse($this->hasBadge($user, 'tutorial-complete'));
+        $this->assertNotContains('profile-pioneer', $slugs);
+        $this->assertFalse($this->hasBadge($user, 'profile-pioneer'));
+    }
+
+    public function test_check_all_eligible_does_not_award_any_badges_after_deadline(): void
+    {
+        $this->seedBadges();
+        Setting::setValue('report_deadline', now()->subMinute()->format('Y-m-d H:i:s'));
+        [$user] = $this->makeStudent('All Frozen');
+        $user->student->update([
+            'points' => 100,
+            'tutorial_completed_at' => now(),
+            'wordBlastAcc' => 100,
+            'storyQuestAcc' => 100,
+        ]);
+
+        $awarded = (new BadgeService)->checkAllEligibleBadges($user);
+
+        $this->assertSame([], $awarded);
+        $this->assertSame(0, StudentBadges::where('user_id', $user->id)->count());
+    }
+
+    public function test_award_onboarding_badge_returns_null_after_deadline(): void
+    {
+        $this->seedBadges();
+        Setting::setValue('report_deadline', now()->subMinute()->format('Y-m-d H:i:s'));
+        [$user] = $this->makeStudent('Pioneer Late');
+
+        $result = (new BadgeService)->awardOnboardingBadge($user, 'profile-pioneer');
+
+        $this->assertNull($result);
+        $this->assertFalse($this->hasBadge($user, 'profile-pioneer'));
+    }
+
+    public function test_check_gameplay_badges_returns_empty_after_deadline(): void
+    {
+        $this->seedBadges();
+        Setting::setValue('report_deadline', now()->subMinute()->format('Y-m-d H:i:s'));
+        [$user] = $this->makeStudent('Gameplay Late');
+        $user->student->update(['points' => 100, 'wordBlastAcc' => 100, 'storyQuestAcc' => 100]);
+
+        $awarded = (new BadgeService)->checkGameplayBadges($user, 999, 100.0);
+
+        $this->assertSame([], $awarded);
+        $this->assertSame(0, StudentBadges::where('user_id', $user->id)->count());
     }
 
     public function test_check_all_eligible_default_avatar_does_not_award_profile_pioneer(): void

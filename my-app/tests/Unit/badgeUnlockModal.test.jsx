@@ -189,3 +189,25 @@ describe("continue button stays reachable", () => {
         expect(src).toMatch(/<button[\s\S]{0,600}?mx-auto flex items-center/);
     });
 });
+
+// The fanfare played but nothing rendered once the report deadline passed:
+// the sound effect was gated on show + badges, the render on deadline too.
+// All three side effects must now share the render guard's deadline check.
+describe("post-deadline celebration gates match the render guard", () => {
+    const src = readFileSync(
+        "resources/js/Components/Student/BadgeUnlockModal.jsx",
+        "utf8",
+    );
+
+    test("the render still suppresses the modal after the deadline", () => {
+        expect(src).toContain("useDeadlineStatus");
+        expect(src).toContain("if (deadlineClosed || !show || !badges.length) return null;");
+    });
+
+    test("the fanfare and BGM silence cannot fire for a hidden modal", () => {
+        expect(src).toContain("if (show && !deadlineClosed) {");
+        expect(src).toContain("if (show && badges.length && !deadlineClosed) playBadgeUnlockSound()");
+        expect(src).toContain("}, [show, deadlineClosed])");
+        expect(src).toContain("}, [show, badges.length, deadlineClosed])");
+    });
+});

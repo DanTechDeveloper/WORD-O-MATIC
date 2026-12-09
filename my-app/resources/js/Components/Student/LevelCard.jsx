@@ -82,7 +82,8 @@ export default function LevelCard({ module, emoji, gameUrl, index, highlightTuto
                 `}>
                     {isCompleted ? "COMPLETE" : `LEVEL ${module.level}`}
                 </span>
-                {deadlineClosed && (
+                {/* ponytail: the tutorial (level 0) never scores, so it cannot be "practice" */}
+                {deadlineClosed && !module.is_tutorial && (
                     <span className="text-[10px] sm:text-xs font-black uppercase px-2 sm:px-2.5 py-1 rounded-full border shrink-0 bg-amber-500/10 text-amber-600 border-amber-500/30">
                         PRACTICE
                     </span>

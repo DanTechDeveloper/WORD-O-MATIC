@@ -13,6 +13,14 @@ use Illuminate\Support\Facades\DB;
 
 class BadgeService
 {
+    public function __construct(private ?ReportService $reportService = null)
+    {
+    }
+
+    private function cutoff(?int $teacherId): ?string
+    {
+        return ($this->reportService ?? app(ReportService::class))->cutoff($teacherId);
+    }
     // ponytail: finishRound-only — badges are 11 static rows, cache per request (was 2 queries per round)
     private static ?\Illuminate\Support\Collection $allBadgesCache = null;
 
@@ -84,6 +92,10 @@ class BadgeService
     }
     public function awardOnboardingBadge(User $user, string $slug): ?array
     {
+        if ($this->cutoff($user->student?->teacher_id)) {
+            return null;
+        }
+
         $badge = Badges::where('slug', $slug)->first();
 
         if (! $badge) {
@@ -111,6 +123,10 @@ class BadgeService
         $student = $user->student;
 
         if (! $student) {
+            return [];
+        }
+
+        if ($this->cutoff($student->teacher_id)) {
             return [];
         }
 
@@ -193,6 +209,10 @@ class BadgeService
         $student = $user->student;
 
         if (! $student) {
+            return [];
+        }
+
+        if ($this->cutoff($student->teacher_id)) {
             return [];
         }
 

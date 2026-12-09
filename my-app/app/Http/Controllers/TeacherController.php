@@ -68,9 +68,9 @@ class TeacherController extends Controller
     // can never drift from what the page rendered. A second hand-written copy of
     // these aggregates is exactly the kind of silent divergence this file
     // already avoids elsewhere.
-    private function liveJson(Request $request, array $payload)
+    private function liveJson(Request $request, array $payload, bool $withMastery = false)
     {
-        $watermark = $this->liveWatermark();
+        $watermark = $this->liveWatermark($withMastery);
         $since = $request->query('since');
 
         // Exact string equality, not a timestamp comparison: the watermark is
@@ -90,7 +90,10 @@ class TeacherController extends Controller
 
     public function liveStats(Request $request)
     {
-        return $this->liveJson($request, $this->dashboardStats());
+        // true: the payload renders hardestWord/hardest*Module off the mastery
+        // tables, which are written per word MID-ROUND (not covered by the
+        // round-end halves below).
+        return $this->liveJson($request, $this->dashboardStats(), true);
     }
 
     // Students list. Reads the SAME sort/direction/section/search/status/page
@@ -122,11 +125,13 @@ class TeacherController extends Controller
         $user = $this->ownedStudentOrFail($studentId);
         $cutoff = $this->reportService->cutoff($this->teacherId());
 
+        // true: curriculumForUser reads mastery rows, which move per word
+        // MID-ROUND via updateWordMastery/updateParagraphMastery.
         return $this->liveJson($request, array_merge($user->toArray(), [
             'readCurriculum' => WordModule::curriculumForUser($studentId, $cutoff, $this->teacherId()),
             'speakCurriculum' => ParagraphModule::curriculumForUser($studentId, $cutoff, $this->teacherId()),
             'latestBadge' => $this->reportService->latestBadge($studentId),
-        ]));
+        ]), true);
     }
 
     public function liveLeaderboards(Request $request)
@@ -168,18 +173,41 @@ class TeacherController extends Controller
     //    students.updated_at stays put — yet checkGameplayBadges() still runs
     //    and can award a streak / best_sentence badge off that session. A
     //    students-only watermark would silently drop those awards forever.
-    private function liveWatermark(): string
+    //
+    //  - The two mastery halves are OPT-IN because they are the only mid-round
+    //    writer. GameplayReadMode/GameplaySpeakMode axios-post updateWordMastery
+    //    / updateParagraphMastery on every verdict, and those rows feed
+    //    dashboardStats()'s hardest cards and curriculumForUser()'s word dots.
+    //    They are not in the round-end halves above, so without them a payload
+    //    that changed mid-round still answered {"changed":false} — a live page
+    //    frozen for the rest of the round. liveStudents/liveLeaderboards/
+    //    liveBadges render no mastery, so they keep the cheap watermark and do
+    //    not fetch a full payload for data they cannot show.
+    private function liveWatermark(bool $withMastery = false): string
     {
         $studentIds = (clone $this->studentsQuery())->pluck('users.id');
         $studentTs = StudentProfile::whereIn('user_id', $studentIds)->max('updated_at');
         $sessionId = GameSession::whereIn('user_id', $studentIds)->max('id');
         $studentCount = $studentIds->count();
 
-        return ($studentTs ? Carbon::parse($studentTs)->toIso8601String() : '-')
+        $watermark = ($studentTs ? Carbon::parse($studentTs)->toIso8601String() : '-')
             .'|'
             .($sessionId ?? 0)
             .'|'
             .$studentCount;
+
+        if (! $withMastery) {
+            return $watermark;
+        }
+
+        $wordMasteryTs = DB::table('student_word_mastery')
+            ->whereIn('user_id', $studentIds)
+            ->max('updated_at');
+        $paraMasteryTs = DB::table('student_paragraph_mastery')
+            ->whereIn('user_id', $studentIds)
+            ->max('updated_at');
+
+        return $watermark.'|'.($wordMasteryTs ?? '-').'|'.($paraMasteryTs ?? '-');
     }
 
     public function students(Request $request)

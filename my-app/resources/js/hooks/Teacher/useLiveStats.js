@@ -12,8 +12,12 @@ import { isReachable, markReachable, subscribe } from "@/utils/connection";
 // so nearly every tick is a full payload and the poll runs +2.5% (Leaderboards)
 // to +11% (Students) on top of the class's own ~480 queries/min. Cost never got
 // to pick the number: 10s is the top of the range a human reads as live (~5s
-// average is tolerable, ~10s is the boundary), and a kid's round is 60s and only
+// average is tolerable, ~10s is the boundary), and scored data is 60s and only
 // mutates at the end, so no interval can report sooner than the POST itself.
+// The exception is word/paragraph mastery, which the gameplay pages post per
+// verdict — liveStats/liveStudent include those tables in their watermark so the
+// hardest cards and word dots move mid-round; the other three live endpoints
+// render no mastery and deliberately keep the round-end watermark.
 const POLL_MS = 10000;
 
 // Backoff on consecutive failures: 10 → 20 → 40 → 60s, then flat. Without it a

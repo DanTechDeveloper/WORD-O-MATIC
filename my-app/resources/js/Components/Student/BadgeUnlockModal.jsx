@@ -10,8 +10,10 @@ export default function BadgeUnlockModal({
 }) {
     const deadlineClosed = useDeadlineStatus();
 
+    // ponytail: gates match the render guard — a hidden modal must not silence
+    // BGM or play a fanfare into a frozen, post-deadline round.
     useEffect(() => {
-        if (show) {
+        if (show && !deadlineClosed) {
             setBgmSilenced(true)
             pauseBackgroundMusic()
             return () => {
@@ -19,13 +21,13 @@ export default function BadgeUnlockModal({
                 startBackgroundMusic()
             }
         }
-    }, [show])
+    }, [show, deadlineClosed])
 
     // ponytail: one fanfare per screen, not per card — deps on the count, so a
     // re-render with a new array identity (same badges) cannot re-fire it.
     useEffect(() => {
-        if (show && badges.length) playBadgeUnlockSound()
-    }, [show, badges.length])
+        if (show && badges.length && !deadlineClosed) playBadgeUnlockSound()
+    }, [show, badges.length, deadlineClosed])
 
     if (deadlineClosed || !show || !badges.length) return null;
 

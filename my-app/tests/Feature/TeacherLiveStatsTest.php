@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\GameSession;
+use App\Models\ParagraphModule;
+use App\Models\ParagraphWord;
 use App\Models\Setting;
+use App\Models\StudentParagraphMastery;
 use App\Models\StudentProfile;
+use App\Models\StudentWordMastery;
 use App\Models\User;
 use App\Models\Word;
 use App\Models\WordModule;
@@ -46,6 +50,28 @@ class TeacherLiveStatsTest extends TestCase
         ]);
     }
 
+    private function makeWord(): Word
+    {
+        $module = WordModule::create(['level' => 1, 'title' => 'Mastery Test Module']);
+
+        return Word::create([
+            'word_module_id' => $module->id,
+            'word' => 'cat',
+            'position' => 1,
+        ]);
+    }
+
+    private function makeParagraphWord(): ParagraphWord
+    {
+        $module = ParagraphModule::create(['level' => 1, 'title' => 'Mastery Test Paragraph', 'content' => 'a b c d e.']);
+
+        return ParagraphWord::create([
+            'paragraph_module_id' => $module->id,
+            'word' => 'a',
+            'position' => 1,
+        ]);
+    }
+
     public function test_it_is_teacher_only(): void
     {
         $student = User::factory()->create(['role' => 'student']);
@@ -68,10 +94,6 @@ class TeacherLiveStatsTest extends TestCase
     public function test_every_view_short_circuits_on_an_unchanged_watermark(): void
     {
         $this->makeStudent('Alpha');
-        $watermark = $this->actingAs($this->teacher)
-            ->getJson('/teacher/live-stats')
-            ->json('watermark');
-
         $student = User::where('role', 'student')->first();
 
         foreach ([
@@ -81,6 +103,13 @@ class TeacherLiveStatsTest extends TestCase
             '/teacher/live-leaderboards',
             '/teacher/live-badges',
         ] as $url) {
+            // Per-URL: liveStats/liveStudent append the mastery halves to the
+            // composite, so their watermark is a longer string by design. Each
+            // page's hook only ever replays its own endpoint's value.
+            $watermark = $this->actingAs($this->teacher)
+                ->getJson($url)
+                ->json('watermark');
+
             $res = $this->actingAs($this->teacher)
                 ->getJson($url.'?since='.urlencode($watermark))
                 ->assertOk();
@@ -276,6 +305,89 @@ class TeacherLiveStatsTest extends TestCase
         $this->assertNotSame($watermark, $next);
     }
 
+    public function test_mastery_writes_change_the_dashboard_watermark(): void
+    {
+        $student = $this->makeStudent();
+        $wordMastery = StudentWordMastery::create([
+            'user_id' => $student->user_id,
+            'word_id' => $this->makeWord()->id,
+            'status' => 'training',
+            'failed_attempts' => 0,
+        ]);
+        $paraMastery = StudentParagraphMastery::create([
+            'user_id' => $student->user_id,
+            'paragraph_word_id' => $this->makeParagraphWord()->id,
+            'status' => 'training',
+            'failed_attempts' => 0,
+        ]);
+
+        $watermark = $this->actingAs($this->teacher)
+            ->getJson('/teacher/live-stats')
+            ->json('watermark');
+
+        $this->travel(2)->seconds();
+        $wordMastery->increment('failed_attempts');
+
+        $afterWord = $this->actingAs($this->teacher)
+            ->getJson('/teacher/live-stats?since='.urlencode($watermark))
+            ->assertJsonPath('changed', true)
+            ->json('watermark');
+
+        $this->travel(2)->seconds();
+        $paraMastery->increment('failed_attempts');
+
+        $this->actingAs($this->teacher)
+            ->getJson('/teacher/live-stats?since='.urlencode($afterWord))
+            ->assertJsonPath('changed', true);
+    }
+
+    public function test_a_mastery_write_changes_the_student_detail_watermark(): void
+    {
+        $student = $this->makeStudent();
+        $mastery = StudentParagraphMastery::create([
+            'user_id' => $student->user_id,
+            'paragraph_word_id' => $this->makeParagraphWord()->id,
+            'status' => 'training',
+            'failed_attempts' => 0,
+        ]);
+
+        $url = "/teacher/live-student/{$student->user_id}";
+        $watermark = $this->actingAs($this->teacher)->getJson($url)->json('watermark');
+
+        $this->travel(2)->seconds();
+        $mastery->increment('failed_attempts');
+
+        $this->actingAs($this->teacher)
+            ->getJson($url.'?since='.urlencode($watermark))
+            ->assertJsonPath('changed', true);
+    }
+
+    // The flag's other direction. These three payloads render no mastery, so a
+    // mastery-only write must NOT make them fetch a full payload. If this ever
+    // fails, someone wired the mastery halves into the shared watermark and the
+    // over-fetch is back.
+    public function test_mastery_writes_do_not_move_the_other_live_watermarks(): void
+    {
+        $student = $this->makeStudent();
+        $mastery = StudentWordMastery::create([
+            'user_id' => $student->user_id,
+            'word_id' => $this->makeWord()->id,
+            'status' => 'training',
+            'failed_attempts' => 0,
+        ]);
+
+        foreach (['/teacher/live-students', '/teacher/live-leaderboards', '/teacher/live-badges'] as $url) {
+            $watermark = $this->actingAs($this->teacher)->getJson($url)->json('watermark');
+
+            $this->travel(2)->seconds();
+            $mastery->increment('failed_attempts');
+
+            $this->actingAs($this->teacher)
+                ->getJson($url.'?since='.urlencode($watermark))
+                ->assertJsonPath('changed', false);
+        }
+    }
+
     public function test_live_numbers_match_the_rendered_dashboard(): void
     {
         $this->makeStudent('Alpha');
@@ -297,7 +409,7 @@ class TeacherLiveStatsTest extends TestCase
     public function test_live_stats_ships_the_hardest_module_cards(): void
     {
         // The Dashboard cards claim no hook/route change was needed: liveStats()
-        // is liveJson($request, dashboardStats()) and liveJson() spreads the
+        // is liveJson($request, dashboardStats(), true) and liveJson() spreads the
         // payload, so the three keys ride along for free. This locks that — a
         // hand-rolled second payload would silently freeze the cards at their
         // server-render values and no other test would notice.

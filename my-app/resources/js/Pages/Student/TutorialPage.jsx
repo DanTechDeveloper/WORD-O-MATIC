@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Head, Link, usePage } from "@inertiajs/react";
 import AvatarSpeechBubble from "@/Components/Student/AvatarSpeechBubble";
+import useDeadlineStatus from "@/hooks/Student/useDeadlineStatus";
 import DashboardLayout from "../../Layouts/Student/DashboardLayout";
 
 export default function TutorialPage({
@@ -10,6 +11,7 @@ export default function TutorialPage({
     tutorialSkipped = false,
 }) {
     const { auth } = usePage().props;
+    const deadlineClosed = useDeadlineStatus();
     const avatarUrl = auth?.user?.student?.avatar;
     const bodyUrl = avatarUrl?.replace("/head.png", "/body.png");
 
@@ -71,7 +73,7 @@ export default function TutorialPage({
                         </p>
                     </header>
 
-                    {tutorialSkipped && !tutorialComplete && (
+                    {tutorialSkipped && !tutorialComplete && !deadlineClosed && (
                         <div className="bg-amber-500/15 border-2 border-amber-400/40 rounded-2xl px-5 py-4 flex items-start gap-3">
                             <span
                                 className="material-symbols-outlined text-amber-400 text-2xl shrink-0 mt-0.5"

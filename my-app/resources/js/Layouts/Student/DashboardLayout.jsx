@@ -1,10 +1,14 @@
 import { Link, usePage } from "@inertiajs/react";
+import { useEffect, useState } from "react";
 import StudentProfile from "../../Components/Student/StudentProfile";
 import ArcadeBackground from "../../Components/Shared/ArcadeBackground";
+import { isBadgeUnseen, subscribeBadgeUnseen } from "../../utils/badgeUnseen";
 
 function BottomNav({ disableNav }) {
     const { url } = usePage();
     const isActive = (path) => url.startsWith(path);
+    const [badgeUnseen, setBadgeUnseen] = useState(() => isBadgeUnseen());
+    useEffect(() => subscribeBadgeUnseen(setBadgeUnseen), []);
 
     return (
         <nav className={`fixed bottom-0 left-0 right-0 h-16 sm:h-20 bg-background border-t-2 border-outline/30 z-40 flex items-center justify-around px-2 sm:px-4 ${disableNav ? "pointer-events-none" : ""}`}>
@@ -36,7 +40,7 @@ function BottomNav({ disableNav }) {
             </Link>
             <Link
                 href="/student/badges"
-                className={`flex flex-col items-center gap-0.5 px-3 sm:px-6 py-1.5 sm:py-2 rounded-lg transition-colors ${
+                className={`relative flex flex-col items-center gap-0.5 px-3 sm:px-6 py-1.5 sm:py-2 rounded-lg transition-colors ${
                     isActive("/student/badges")
                         ? "text-lime-400"
                         : "text-on-surface-variant/60 hover:text-on-surface-variant"
@@ -45,6 +49,9 @@ function BottomNav({ disableNav }) {
                 <span className="material-symbols-outlined text-2xl sm:text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>
                     military_tech
                 </span>
+                {badgeUnseen && !isActive("/student/badges") && (
+                    <span className="absolute -top-1 -right-1 w-3 h-3 bg-error rounded-full border-2 border-background" aria-hidden="true" />
+                )}
                 <span className="text-xs font-black uppercase tracking-wider">Badges</span>
             </Link>
         </nav>

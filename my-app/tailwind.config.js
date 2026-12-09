@@ -27,6 +27,10 @@ export default {
                     "0%": { opacity: "0", transform: "translateY(12px)" },
                     "100%": { opacity: "1", transform: "translateY(0)" },
                 },
+                "fade-in-soft": {
+                    "0%": { opacity: "0" },
+                    "100%": { opacity: "1" },
+                },
                 "glow-pulse": {
                     "0%, 100%": {
                         boxShadow:
@@ -45,6 +49,7 @@ export default {
             animation: {
                 "bounce-slow": "bounce-slow 2s ease-in-out infinite",
                 "fade-in": "fade-in 0.4s ease-out both",
+                "fade-in-soft": "fade-in-soft 0.4s ease-out both",
                 // ponytail: glow-pulse gated to [data-celebrate] only — never on teacher workbench
                 "glow-pulse": "glow-pulse 2s ease-in-out infinite",
                 "shimmer": "shimmer 2.5s ease-in-out infinite",

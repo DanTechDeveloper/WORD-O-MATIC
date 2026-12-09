@@ -6,6 +6,7 @@ use App\Models\Badges;
 use App\Models\GameSession;
 use App\Models\ParagraphModule;
 use App\Models\ParagraphWord;
+use App\Models\Setting;
 use App\Models\StudentBadges;
 use App\Models\StudentParagraphProgress;
 use App\Models\StudentProfile;
@@ -162,6 +163,27 @@ class TutorialSequentialSkipTest extends TestCase
         $this->assertTrue($s->badges()->where('badges.id', $badge->id)->exists());
     }
 
+    public function test_tutorial_completion_after_deadline_does_not_award_badge_but_marks_complete(): void
+    {
+        $s = $this->makeStudent();
+        [$tutWord, $tutPara] = $this->seedTutorialModules();
+        $this->seedBadges();
+        Setting::setValue('report_deadline', now()->subMinute()->format('Y-m-d H:i:s'));
+
+        $this->actingAs($s)->post(route('student.saveWordProgress'), [
+            'module_id' => $tutWord->id, 'words_smashed' => 3, 'words_processed' => 3,
+        ]);
+        $this->actingAs($s)->post(route('student.saveParagraphProgress'), [
+            'module_id' => $tutPara->id, 'words_smashed' => 3, 'words_processed' => 3,
+        ])->assertRedirect(route('student.dashboard'))
+          ->assertSessionMissing('new_badges');
+
+        $s->refresh();
+        $this->assertNotNull($s->student->tutorial_completed_at);
+        $badge = Badges::where('slug', 'tutorial-complete')->first();
+        $this->assertFalse($s->badges()->where('badges.id', $badge->id)->exists());
+    }
+
     public function test_skipped_user_replaying_both_tutorials_earns_badge_and_clears_skip(): void
     {
         $s = $this->makeStudent();
@@ -183,6 +205,30 @@ class TutorialSequentialSkipTest extends TestCase
         $this->assertNull($s->student->tutorial_skipped_at);
         $badge = Badges::where('slug', 'tutorial-complete')->first();
         $this->assertTrue($s->badges()->where('badges.id', $badge->id)->exists());
+    }
+
+    public function test_skipped_user_replaying_after_deadline_clears_skip_but_does_not_award_badge(): void
+    {
+        $s = $this->makeStudent();
+        [$tutWord, $tutPara] = $this->seedTutorialModules();
+        $this->seedBadges();
+        $this->actingAs($s)->post(route('student.tutorial.skip'));
+        Setting::setValue('report_deadline', now()->subMinute()->format('Y-m-d H:i:s'));
+
+        $this->actingAs($s)->post(route('student.saveWordProgress'), [
+            'module_id' => $tutWord->id, 'words_smashed' => 3, 'words_processed' => 3,
+        ])->assertRedirect(route('student.tutorial'));
+
+        $this->actingAs($s)->post(route('student.saveParagraphProgress'), [
+            'module_id' => $tutPara->id, 'words_smashed' => 3, 'words_processed' => 3,
+        ])->assertRedirect(route('student.dashboard'))
+          ->assertSessionMissing('new_badges');
+
+        $s->refresh();
+        $this->assertNotNull($s->student->tutorial_completed_at);
+        $this->assertNull($s->student->tutorial_skipped_at);
+        $badge = Badges::where('slug', 'tutorial-complete')->first();
+        $this->assertFalse($s->badges()->where('badges.id', $badge->id)->exists());
     }
 
     public function test_skipped_user_word_only_does_not_complete(): void

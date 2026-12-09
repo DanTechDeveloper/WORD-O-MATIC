@@ -301,9 +301,9 @@ describe("the endpoints", () => {
     test("one shared protocol helper — no per-view copy of the rules", () => {
         // Every view reuses its own page method's query code so a live payload
         // cannot drift from what the page rendered.
-        expect(controller).toContain("private function liveJson(Request $request, array $payload)");
+        expect(controller).toContain("private function liveJson(Request $request, array $payload, bool $withMastery = false)");
         for (const call of [
-            "return $this->liveJson($request, $this->dashboardStats());",
+            "return $this->liveJson($request, $this->dashboardStats(), true);",
             "return $this->liveJson($request, array_merge($user->toArray()",
             "'leaderboard' => $props['leaderboard']",
             "'topEarners' => $props['topEarners']",

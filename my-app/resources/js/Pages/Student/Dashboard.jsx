@@ -4,6 +4,8 @@ import AvatarSpeechBubble from "@/Components/Student/AvatarSpeechBubble";
 import BadgeUnlockModal from "@/Components/Student/BadgeUnlockModal";
 import ProgressBar from "@/Components/Student/ProgressBar";
 import DeadlineBanner from "@/Components/DeadlineBanner";
+import useDeadlineStatus from "@/hooks/Student/useDeadlineStatus";
+import { markBadgeUnseen } from "@/utils/badgeUnseen";
 import DashboardLayout from "../../Layouts/Student/DashboardLayout";
 
 const MODE_STYLES = {
@@ -53,6 +55,7 @@ export default function Dashboard({
     tutorialSkipped = false,
 }) {
     const { auth, flash } = usePage().props;
+    const deadlineClosed = useDeadlineStatus();
     const [guideStep, setGuideStep] = useState(wordTutorialDone ? 1 : 0);
     const [guideDone, setGuideDone] = useState(tutorialComplete || tutorialSkipped);
     const avatarUrl = auth?.user?.student?.avatar;
@@ -118,6 +121,8 @@ export default function Dashboard({
                     show
                     onContinue={() => {
                         setBadgeFlowDone(true);
+                        // ponytail: profile-pioneer claims during onboarding — dot only after a non-skipped tutorial completion
+                        if (tutorialComplete && !tutorialSkipped) markBadgeUnseen();
                     }}
                 />
             )}
@@ -137,7 +142,7 @@ export default function Dashboard({
                     </p>
                 </header>
 
-                {isOnboarding && (
+                {isOnboarding && !deadlineClosed && (
                     <div className="relative z-10 flex flex-wrap items-center gap-3">
                         <button
                             type="button"
@@ -149,7 +154,7 @@ export default function Dashboard({
                         </button>
                     </div>
                 )}
-                {tutorialSkipped && !tutorialComplete && (
+                {tutorialSkipped && !tutorialComplete && !deadlineClosed && (
                     <div className="relative z-10 flex flex-wrap items-center gap-3">
                         <Link
                             href="/student/tutorial"

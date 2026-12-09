@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password as PasswordBroker;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -77,6 +76,7 @@ class UserController extends Controller
     {
         $response = Inertia::render('Auth/TeacherRegister')->toResponse($request);
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+
         return $response;
     }
 
@@ -129,9 +129,15 @@ class UserController extends Controller
 
     public function teacherResetPassword(Request $request, string $token): InertiaResponse
     {
+        $email = strtolower(trim((string) $request->query('email', '')));
+        $user = $email !== ''
+            ? User::where('email', $email)->where('role', 'teacher')->first()
+            : null;
+
         return Inertia::render('Auth/ResetPassword', [
             'token' => $token,
-            'email' => (string) $request->query('email', ''),
+            'email' => $email,
+            'valid' => $user ? PasswordBroker::tokenExists($user, $token) : false,
         ]);
     }
 

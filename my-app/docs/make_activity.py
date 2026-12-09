@@ -4,35 +4,38 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Polygon, Circle
 from matplotlib.lines import Line2D
 
-# Figure 4 — Portrait ratio matching Monsalve_Dan-Manuscript.docx extent (5.687in x 8.022in)
+# Student Gameplay Activity Diagram (Portrait ratio, zero baked-in duplicate title)
 FONT = 'Liberation Serif'
 plt.rcParams['font.family'] = FONT
 plt.rcParams['font.serif'] = [FONT, 'DejaVu Serif']
 
-fig, ax = plt.subplots(figsize=(7.0, 9.87))
+fig, ax = plt.subplots(figsize=(6.66, 9.54))
 ax.set_xlim(0, 100)
-ax.set_ylim(0, 141)
+ax.set_ylim(0, 148)
 ax.axis('off')
 ax.set_facecolor('white')
 fig.patch.set_facecolor('white')
 
 LINE = '#1F2937'
 FILL_DECISION = '#F8FAFC'
-BOX_W, BOX_H = 42, 6.4
-DIAM_W, DIAM_H = 30, 7.2
+BOX_W, BOX_H = 44, 6.4
+DIAM_W, DIAM_H = 31, 7.6
 
 
-def box(x, y, text, w=BOX_W, h=BOX_H, fs=9.2):
-    rect = FancyBboxPatch((x - w / 2, y - h / 2), w, h,
-                          boxstyle="round,pad=0.0,rounding_size=1.3",
-                          linewidth=1.15, edgecolor=LINE, facecolor='white', zorder=3)
+def box(x, y, text, w=BOX_W, h=BOX_H, fs=10.3):
+    rect = FancyBboxPatch(
+        (x - w / 2, y - h / 2), w, h,
+        boxstyle='round,pad=0.0,rounding_size=1.3',
+        linewidth=1.15, edgecolor=LINE, facecolor='white', zorder=3,
+    )
     ax.add_patch(rect)
     ax.text(x, y, text, ha='center', va='center', fontsize=fs, fontfamily=FONT, zorder=4)
 
 
-def diamond(x, y, text, w=DIAM_W, h=DIAM_H, fs=8.8):
+def diamond(x, y, text, w=DIAM_W, h=DIAM_H, fs=9.9):
     pts = [[x, y + h / 2], [x + w / 2, y], [x, y - h / 2], [x - w / 2, y]]
-    ax.add_patch(Polygon(pts, closed=True, linewidth=1.15, edgecolor=LINE, facecolor=FILL_DECISION, zorder=3))
+    ax.add_patch(Polygon(pts, closed=True, linewidth=1.15, edgecolor=LINE,
+                         facecolor=FILL_DECISION, zorder=3))
     ax.text(x, y, text, ha='center', va='center', fontsize=fs, fontfamily=FONT, zorder=4)
 
 
@@ -45,7 +48,7 @@ def end(x, y, r=1.45):
     ax.add_patch(Circle((x, y), r, facecolor='black', edgecolor='black', zorder=5))
 
 
-def ortho_arrow(pts, label=None, lx=None, ly=None, fs=8.3, arrow=True):
+def ortho_arrow(pts, label=None, lx=None, ly=None, fs=9.4, arrow=True):
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]
     if not arrow:
@@ -67,27 +70,25 @@ def ortho_arrow(pts, label=None, lx=None, ly=None, fs=8.3, arrow=True):
 
 CX = 50
 Y = {
-    'start': 135.5,
-    'login': 127.0,
-    'valid': 116.5,
-    'onboard': 106.0,
-    'avatar': 106.0,
-    'dash': 95.5,
-    'select': 85.5,
-    'round': 75.5,
-    'speak': 65.5,
-    'match': 54.5,
-    'needs': 44.5,
-    'correct': 44.5,
-    'merge': 37.0,
-    'more': 28.5,
-    'save': 18.0,
-    'result': 8.8,
-    'end': 2.2,
+    'start': 144.0,
+    'login': 135.5,
+    'valid': 124.8,
+    'onboard': 114.0,
+    'avatar': 114.0,
+    'dash': 103.0,
+    'select': 92.8,
+    'prep': 82.6,
+    'speak': 72.0,
+    'match': 60.5,
+    'needs': 49.5,
+    'correct': 49.5,
+    'merge': 42.0,
+    'more': 33.5,
+    'scored': 22.5,
+    'practice': 22.5,
+    'result': 11.5,
+    'end': 3.5,
 }
-
-ax.text(50, 139.2, 'Figure 4. Student Gameplay Activity Diagram',
-        ha='center', va='center', fontsize=13.2, fontfamily=FONT, fontweight='bold')
 
 # Start -> Login
 start(CX, Y['start'])
@@ -107,64 +108,72 @@ ortho_arrow(
 )
 
 diamond(CX, Y['onboard'], 'Default\navatar?')
-AX = 84
+AX = 84.5
 ortho_arrow(
     [(CX + DIAM_W / 2, Y['onboard']), (AX - 12.5, Y['onboard'])],
-    label='Yes', lx=68.2, ly=Y['onboard'] + 1.8,
+    label='Yes', lx=68.5, ly=Y['onboard'] + 1.8,
 )
-box(AX, Y['avatar'], 'Select Avatar\n(Onboarding)', w=25, h=BOX_H, fs=8.5)
+box(AX, Y['avatar'], 'Splash & Select\nCustom Avatar', w=25, h=BOX_H, fs=9.5)
 ortho_arrow([(AX, Y['avatar'] - BOX_H / 2), (AX, Y['dash']), (CX + BOX_W / 2, Y['dash'])])
 ortho_arrow(
     [(CX, Y['onboard'] - DIAM_H / 2), (CX, Y['dash'] + BOX_H / 2)],
     label='No', lx=CX + 4.0, ly=(Y['onboard'] + Y['dash']) / 2,
 )
 
-box(CX, Y['dash'], 'Student Dashboard')
+box(CX, Y['dash'], 'Student Dashboard (Complete / Skip Tutorial)')
 ortho_arrow([(CX, Y['dash'] - BOX_H / 2), (CX, Y['select'] + BOX_H / 2)])
 
-box(CX, Y['select'], 'Select Level & Mode\n(Word Blast / Story Quest)')
-ortho_arrow([(CX, Y['select'] - BOX_H / 2), (CX, Y['round'] + BOX_H / 2)])
+box(CX, Y['select'], 'Select Unlocked Level & Mode\n(Word Blast / Story Quest)')
+ortho_arrow([(CX, Y['select'] - BOX_H / 2), (CX, Y['prep'] + BOX_H / 2)])
 
-box(CX, Y['round'], 'Start 60-second Round')
-ortho_arrow([(CX, Y['round'] - BOX_H / 2), (CX, Y['speak'] + BOX_H / 2)])
+box(CX, Y['prep'], 'Probe Connection, Mic Permission & 3-2-1 Countdown', w=48, fs=9.3)
+ortho_arrow([(CX, Y['prep'] - BOX_H / 2), (CX, Y['speak'] + BOX_H / 2)])
 
-box(CX, Y['speak'], 'Student Speaks;\nDeepgram ASR Transcribes')
+box(CX, Y['speak'], 'Speak (60s or Untimed Tutorial; Pausable)\nRNNoise + AudioGate -> Deepgram ASR (nova-3)', w=48)
 ortho_arrow([(CX, Y['speak'] - BOX_H / 2), (CX, Y['match'] + DIAM_H / 2)])
 
-diamond(CX, Y['match'], 'Exact\nmatch?')
-LX, RX = 22.5, 77.5
+diamond(CX, Y['match'], 'Exact match\n(isWordMatch)?')
+LX, RX = 22.0, 78.0
 ortho_arrow(
     [(CX - DIAM_W / 2, Y['match']), (LX, Y['match']), (LX, Y['needs'] + BOX_H / 2)],
-    label='No', lx=28.5, ly=Y['match'] + 1.8,
+    label='No / 5s silence', lx=28.0, ly=Y['match'] + 2.0,
 )
-box(LX, Y['needs'], 'Mark Needs Attention\n(Recoverable later)', w=30, h=BOX_H, fs=8.3)
+box(LX, Y['needs'], 'POST training (+failed_attempts)\n(Needs Attention if >= 3)', w=32, h=BOX_H, fs=9.3)
 ortho_arrow([(LX, Y['needs'] - BOX_H / 2), (LX, Y['merge']), (CX, Y['merge'])], arrow=False)
 
 ortho_arrow(
     [(CX + DIAM_W / 2, Y['match']), (RX, Y['match']), (RX, Y['correct'] + BOX_H / 2)],
-    label='Yes', lx=71.5, ly=Y['match'] + 1.8,
+    label='Yes', lx=71.5, ly=Y['match'] + 2.0,
 )
-box(RX, Y['correct'], 'Mark Correct;\nUpdate Word Mastery', w=30, h=BOX_H, fs=8.3)
+box(RX, Y['correct'], 'POST mastered (sticky)\n(Recovered if failed >= 3)', w=32, h=BOX_H, fs=9.3)
 ortho_arrow([(RX, Y['correct'] - BOX_H / 2), (RX, Y['merge']), (CX, Y['merge'])], arrow=False)
 
-# Single merged stem entering top of More decision
 ortho_arrow([(CX, Y['merge']), (CX, Y['more'] + DIAM_H / 2)])
 
-diamond(CX, Y['more'], 'Time up /\nround complete?')
-# Left side exclusively for No (next word) loop — clean outer rail x=3.5 clear of Needs Attention (x=7.5)
+diamond(CX, Y['more'], 'Round finished /\ntime up?')
 ortho_arrow(
-    [(CX - DIAM_W / 2, Y['more']), (3.5, Y['more']), (3.5, Y['speak']), (CX - BOX_W / 2, Y['speak'])],
-    label='No\n(next word)', lx=11.0, ly=68.5,
+    [(CX - DIAM_W / 2, Y['more']), (3.0, Y['more']), (3.0, Y['speak']), (CX - 24.0, Y['speak'])],
+    label='No\n(continue)', lx=11.0, ly=72.0,
 )
 ortho_arrow(
-    [(CX, Y['more'] - DIAM_H / 2), (CX, Y['save'] + BOX_H / 2)],
-    label='Yes', lx=CX + 4.2, ly=(Y['more'] + Y['save']) / 2,
+    [(CX, Y['more'] - DIAM_H / 2), (CX, Y['scored'] + DIAM_H / 2)],
+    label='Yes', lx=CX + 4.0, ly=(Y['more'] + Y['scored']) / 2,
 )
 
-box(CX, Y['save'], 'Save Best Score & Mastery\n(no overwrite on lower score)')
-ortho_arrow([(CX, Y['save'] - BOX_H / 2), (CX, Y['result'] + BOX_H / 2)])
+# Scored vs Tutorial/Post-Deadline Practice
+diamond(CX, Y['scored'], 'Tutorial or\npast deadline?')
+ortho_arrow(
+    [(CX - DIAM_W / 2, Y['scored']), (LX, Y['scored']), (LX, Y['result'] + 1.0), (CX - BOX_W / 2, Y['result'] + 1.0)],
+    label='Yes (unlock status only;\nno score/badges)', lx=22.0, ly=Y['scored'] + 3.2,
+)
+ortho_arrow(
+    [(CX + DIAM_W / 2, Y['scored']), (RX + 1.0, Y['scored'])],
+    label='No', lx=70.0, ly=Y['scored'] + 1.8,
+)
+box(83.5, Y['practice'], 'Log GameSession, Best Score,\nPoints & Badges', w=29, h=BOX_H, fs=9.3)
+ortho_arrow([(83.5, Y['practice'] - BOX_H / 2), (83.5, Y['result']), (CX + BOX_W / 2, Y['result'])])
 
-box(CX, Y['result'], 'View Results;\nTeacher Dashboard Monitoring')
+box(CX, Y['result'], 'View GameResults & Teacher Monitoring')
 ortho_arrow([(CX, Y['result'] - BOX_H / 2), (CX, Y['end'] + 2.15)])
 
 end(CX, Y['end'])

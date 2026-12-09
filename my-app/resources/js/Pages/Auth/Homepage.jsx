@@ -97,13 +97,15 @@ export default function Homepage() {
                                                     name="pin"
                                                     type={showPin ? "text" : "password"}
                                                     inputMode="numeric"
+                                                    pattern="[0-9]*"
+                                                    maxLength={4}
                                                     autoComplete="off"
                                                     aria-invalid={errors.pin ? "true" : undefined}
                                                     aria-describedby={errors.pin ? "pin-error" : undefined}
                                                     className="w-full p-5 pr-14 bg-surface-container-lowest border-4 border-outline rounded-2xl text-on-surface text-lg font-bold focus:border-accent outline-none transition-all placeholder:text-on-surface-variant/40 tracking-[0.3em]"
                                                     placeholder="••••"
                                                     value={data.pin}
-                                                    onChange={(e) => setData("pin", e.target.value)}
+                                                    onChange={(e) => setData("pin", e.target.value.replace(/\D/g, "").slice(0, 4))}
                                                 />
                                                 <button
                                                     type="button"

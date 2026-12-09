@@ -6,6 +6,7 @@ import StatTile from "@/Components/Student/StatTile";
 import DeadlineBanner from "@/Components/DeadlineBanner";
 import ArcadeBackground from "@/Components/Shared/ArcadeBackground";
 import { getDeadlineInfo } from "@/hooks/Student/useDeadlineStatus";
+import { markBadgeUnseen } from "@/utils/badgeUnseen";
 
 // ponytail: headlines stay short — the h1 is whitespace-nowrap, so long
 // lines overflow on small screens. Two words max per pool entry.
@@ -221,7 +222,7 @@ export default function GameResults({
                 <BadgeUnlockModal
                     badges={newBadges}
                     show
-                    onContinue={() => setBadgeFlowDone(true)}
+                    onContinue={() => { setBadgeFlowDone(true); markBadgeUnseen(); }}
                 />
             </div>
         );
