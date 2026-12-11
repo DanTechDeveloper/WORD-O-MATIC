@@ -1,4 +1,13 @@
-<table cellpadding="0" cellspacing="0" border="0" style="width:100%;font-family:Arial,Helvetica,sans-serif;background:#0b1120;margin:0;padding:32px 16px">
+<style>
+@media only screen and (max-width: 600px) {
+  .email-pad { padding: 16px 8px !important; }
+  .sec-pad { padding-left: 16px !important; padding-right: 16px !important; }
+  .stack-col { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; margin-bottom: 12px !important; }
+  .stack-col-last { margin-bottom: 0 !important; }
+  .header-stack { display: block !important; width: 100% !important; text-align: left !important; padding-left: 0 !important; padding-top: 12px !important; }
+}
+</style>
+<table cellpadding="0" cellspacing="0" border="0" class="email-pad" style="width:100%;font-family:Arial,Helvetica,sans-serif;background:#0b1120;margin:0;padding:32px 16px">
     <tr>
         <td align="center">
 
@@ -7,12 +16,12 @@
 
                 <!-- HEADER -->
                 <tr>
-                    <td style="padding:32px 32px 28px;background:#111827;border-bottom:2px solid #334155">
+                    <td class="sec-pad" style="padding:32px 32px 28px;background:#111827;border-bottom:2px solid #334155">
 
                         <table cellpadding="0" cellspacing="0" border="0" style="width:100%">
                             <tr>
 
-                                <td>
+                                <td class="stack-col stack-col-last">
                                     <p style="color:#64748b;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:2px;margin:0 0 8px">
                                         WORD-O-MATIC
                                     </p>
@@ -26,7 +35,7 @@
                                     </p>
                                 </td>
 
-                                <td align="right" valign="top" style="padding-left:16px">
+                                <td align="right" valign="top" class="header-stack" style="padding-left:16px">
 
                                     @php
                                         $statusColors = [
@@ -56,7 +65,7 @@
 
                 <!-- INTRO DESCRIPTION -->
                 <tr>
-                    <td style="padding:24px 32px 0">
+                    <td class="sec-pad" style="padding:24px 32px 0">
                         <p style="color:#cbd5e1;font-size:14px;line-height:1.6;margin:0">
                             Here is {{ $data['name'] }}'s Word-O-Matic progress report as of {{ $data['reported_at'] }}. Below is a summary of accuracy, curriculum progress, and areas for practice.
                         </p>
@@ -66,7 +75,7 @@
 
                 <!-- PERFORMANCE OVERVIEW -->
                 <tr>
-                    <td style="padding:30px 32px 0">
+                    <td class="sec-pad" style="padding:30px 32px 0">
 
                         <p style="color:#64748b;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:2px;margin:0 0 15px">
                             Performance Overview
@@ -76,7 +85,7 @@
                             <tr>
 
                                 <!-- WORD BLAST -->
-                                <td width="50%" style="padding:0 6px 0 0">
+                                <td width="50%" class="stack-col" style="padding:0 6px 0 0">
 
                                     <table cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#0f172a;border:2px solid #334155;border-radius:14px">
                                         <tr>
@@ -102,7 +111,7 @@
 
 
                                 <!-- STORY QUEST -->
-                                <td width="50%" style="padding:0 0 0 6px">
+                                <td width="50%" class="stack-col stack-col-last" style="padding:0 0 0 6px">
 
                                     <table cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#0f172a;border:2px solid #334155;border-radius:14px">
                                         <tr>
@@ -161,7 +170,7 @@
 
                 <!-- CURRICULUM PROGRESS -->
                 <tr>
-                    <td style="padding:24px 32px 0">
+                    <td class="sec-pad" style="padding:24px 32px 0">
 
                         <p style="color:#64748b;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:2px;margin:0 0 15px">
                             Curriculum Progress
@@ -171,7 +180,7 @@
                             <tr>
 
                                 <!-- WORD BLAST PROGRESS -->
-                                <td width="50%" style="padding:0 6px 0 0">
+                                <td width="50%" class="stack-col" style="padding:0 6px 0 0">
 
                                     <table cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#111827;border:2px solid #334155;border-radius:14px">
                                         <tr>
@@ -209,7 +218,7 @@
 
 
                                 <!-- STORY QUEST PROGRESS -->
-                                <td width="50%" style="padding:0 0 0 6px">
+                                <td width="50%" class="stack-col stack-col-last" style="padding:0 0 0 6px">
 
                                     <table cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#111827;border:2px solid #334155;border-radius:14px">
                                         <tr>
@@ -254,7 +263,7 @@
 
                 <!-- LATEST BADGE -->
                 <tr>
-                    <td style="padding:24px 32px 0">
+                    <td class="sec-pad" style="padding:24px 32px 0">
 
                         <table cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#1c1917;border:2px solid #92400e;border-radius:14px">
                             <tr>
@@ -299,7 +308,7 @@
                 @if (!empty($data['trainingWords']) && count($data['trainingWords']) > 0)
 
                     <tr>
-                        <td style="padding:34px 32px 0">
+                        <td class="sec-pad" style="padding:34px 32px 0">
 
                             <table cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#111827;border:2px solid #334155;border-radius:16px">
 
@@ -431,7 +440,7 @@
                 @if (!empty($data['paragraphTrainingWords']) && count($data['paragraphTrainingWords']) > 0)
 
                     <tr>
-                        <td style="padding:22px 32px 0">
+                        <td class="sec-pad" style="padding:22px 32px 0">
 
                             <table cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#111827;border:2px solid #334155;border-radius:16px">
 
@@ -610,7 +619,7 @@
                 @if (!empty($data['paragraphRecovered']) && count($data['paragraphRecovered']) > 0)
 
                     <tr>
-                        <td style="padding:22px 32px 0">
+                        <td class="sec-pad" style="padding:22px 32px 0">
 
                             <table cellpadding="0" cellspacing="0" border="0" style="width:100%;background:#111827;border:2px solid #334155;border-radius:16px">
 
@@ -668,7 +677,7 @@
                 <!-- ================================= -->
 
                 <tr>
-                    <td style="padding:34px 32px">
+                    <td class="sec-pad" style="padding:34px 32px">
 
                         @if ($data['status'] === 'onTrack')
 
@@ -768,7 +777,7 @@
 
                 <!-- FOOTER -->
                 <tr>
-                    <td style="padding:0 32px 30px">
+                    <td class="sec-pad" style="padding:0 32px 30px">
 
                         <table cellpadding="0" cellspacing="0" border="0" style="width:100%;border-top:1px solid #334155">
 

@@ -1,6 +1,6 @@
 # Deployment
 
-> Version 1.3 — Vercel Container (FrankenPHP) + Aiven MySQL sfo (was Railway)
+> Version 1.4 — Vercel Container (FrankenPHP) + Aiven MySQL sfo (was Railway)
 
 ## Requirements
 
@@ -38,7 +38,7 @@ php artisan event:cache; php artisan view:cache
 
 ## Checks
 
-- Run `php artisan test` (333 passed) + `npx vitest run` (100 passed) before deploy.
+- Run `composer run test` (PHP) + `npm run test` (vitest) before deploy.
 - Never migrate without confirmation in production (`php artisan migrate --force` needs explicit `yes`).
 - HTTPS forced via `AppServiceProvider:29` `URL::forceScheme('https')` when `APP_ENV=production`.
 
@@ -50,11 +50,9 @@ Live prod DB is **Aiven MySQL 8.4 `sfo` (San Francisco)** — `1 CPU / 1GB RAM /
 
 ## Connection budget (multi-region traffic, sfo DB)
 
-Traffic is now pinned to `sin1` (Singapore) via `"regions": ["sin1"]` in both `vercel.json` files — app and DB (TiDB Singapore) are co-located, so app↔DB latency is minimal (~0–5ms). Trade-off: US traffic (`sfo1` ~39%) now hits the Singapore edge (~150ms). Accepted for a PH school app; revert by removing the `regions` key if US latency complaints arise. Defense is DB frugality instead:
+Traffic is now pinned to `sin1` (Singapore) via `"regions": ["sin1"]` in both `vercel.json` files. The DB is **Aiven MySQL `sfo`** (San Francisco), so app↔DB crosses the Pacific — the old co-located-Singapore assumption no longer applies. Accepted for a PH school app; revert by removing the `regions` key if latency complaints arise. Defense is DB frugality instead:
 
 - `Caddyfile` caps `num_threads 8` per container: concurrent PHP threads × instances must fit Aiven `max_connections` (check `SHOW VARIABLES LIKE 'max_connections'` before raising; queuing degrades as latency, exhaustion as 500s).
 - NO `PDO::ATTR_PERSISTENT`: FrankenPHP workers already reuse connections; persistent flags only add stale-connection risk on scale-out.
 - NO `route:cache`: `routes/web.php` uses closures (fails the cache build). `config:cache` stays skipped (runtime env).
 - `Setting::getValue` is request-memoized (request attributes, never static — statics go stale in FrankenPHP workers); session/cache stay 0-query (`cookie`/`array`).
-
-> Version 1.3

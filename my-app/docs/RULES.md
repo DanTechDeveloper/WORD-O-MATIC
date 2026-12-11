@@ -1,6 +1,6 @@
 # Rules
 
-> Version 1.2
+> Version 1.3
 
 ## Code
 
@@ -32,7 +32,7 @@
 - `RefreshDatabase` trait — all tests in transactions.
 - SQLite in-memory — no MySQL-specific features in tests.
 - Mail driver: `array`.
-- Run `php artisan test` before commit.
+- Run both gates before commit: `composer run test` (PHP) and `npm run test` (vitest).
 
 ## Inertia
 

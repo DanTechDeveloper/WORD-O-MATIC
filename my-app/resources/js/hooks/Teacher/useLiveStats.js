@@ -49,11 +49,12 @@ export function useLiveStats({
 } = {}) {
     const [data, setData] = useState(null);
     // The dot must never claim "Live — updating every 10 seconds" before
-    // anything has confirmed it. The store is the only thing that knows at
-    // mount, so start from ITS truth: a page served from browser cache with no
-    // uplink sat green for a full interval because the initial state was a
-    // hardcoded "live" no poll had earned.
-    const [status, setStatus] = useState(() => (isReachable() ? "live" : "offline"));
+    // anything has confirmed it. Start unknown when the store looks reachable
+    // and confirm with the first real poll; start offline only when the store
+    // already knows the link is down.
+    const [status, setStatus] = useState(() =>
+        isReachable() ? null : "offline",
+    );
     const sinceRef = useRef(null);
     // A poll can be in flight when a teacher action invalidates the cache. Its
     // response belongs to the old query — discard it instead of re-seeding
@@ -130,6 +131,13 @@ export function useLiveStats({
                 // write stale data or a stale `since`, but must not count as a
                 // failure either (no backoff, no red dot).
                 if (epoch !== epochRef.current) return;
+                // Validate shape before claiming live — a 200 with an unexpected
+                // body is a failure, not a confirmed poll.
+                if (json.changed === false) {
+                    // idle success: watermark unchanged, no data re-render
+                } else if (json.changed !== true || !json.watermark) {
+                    throw new Error("unexpected live-stats shape");
+                }
                 failsRef.current = 0;
                 nextAllowedRef.current = 0;
                 // A poll that succeeds PROVES the server is back. This is the
@@ -138,19 +146,8 @@ export function useLiveStats({
                 // RETRY probe would otherwise clear.
                 markReachable();
                 setStatus("live");
-                // The idle case, and the only tick that touches nothing: no
-                // state write, no re-render. The server's watermark already
-                // proved it.
-                //
-                // `=== false`, not falsy: a 200 with an UNEXPECTED shape (a
-                // stray HTML page, a renamed field) must NOT read as "nothing
-                // changed" — that would freeze the poll forever behind a green
-                // "Live" dot. Anything but an explicit boolean is a fault, and
-                // it goes down the failure path: backoff, retry, red dot.
+                // The idle case: no data write, no re-render.
                 if (json.changed === false) return;
-                if (json.changed !== true || !json.watermark) {
-                    throw new Error("unexpected live-stats shape");
-                }
                 sinceRef.current = json.watermark;
                 setData(json);
             } catch {
@@ -173,15 +170,12 @@ export function useLiveStats({
         };
 
         const id = setInterval(tick, POLL_MS);
-        // Deliberately NOT ticking on mount: the first attempt is a fire-and-
-        // forget promise no caller can await, which made the first fetch
-        // non-deterministic in tests. The two cases a mount poll would have
-        // covered are already handled — an unreachable store short-circuits on
-        // Gate C and now starts the dot red via the state initializer, and a
-        // mid-session drop is caught by the subscription below.
-        // Also poll on the way back IN, so a teacher returning to a stale tab
-        // gets current data immediately instead of waiting out the interval.
+        // Confirm once on mount so "Live" is earned by a real poll, not assumed
+        // from the store. Also poll on the way back IN, so a teacher returning
+        // to a stale tab gets current data immediately instead of waiting out
+        // the interval.
         document.addEventListener("visibilitychange", tick);
+        void tick();
         return () => {
             mounted = false;
             clearInterval(id);

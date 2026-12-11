@@ -1,6 +1,6 @@
 # Architecture
 
-> Version 2.0
+> Version 2.1
 
 ## Backend — Vercel Container (FrankenPHP) + Aiven sfo
 
@@ -9,7 +9,7 @@
 | Controllers | `UserController`, `StudentController`, `TeacherController`, `ReportController` — thin, delegate to services. `TeacherController` no longer uses `Cache::remember` for 100 rows (YAGNI, erased `5b38537` — `dashboardStats`/`leaderboards`/`badges` direct, `students` `paginate(8)` direct, `Report export` batched `f62b557` `curriculumForUsers` 2 queries vs 200) |
 | Services | `ProgressService`, `BadgeService`, `LevelService` (now direct, no `level:v2` cache), `ReportService` |
 | Middleware | `HandleInertiaRequests` (global data), `EnsureUserRole` (role gate), `CheckStudentOnboarding` (avatar) |
-| Models | 14 Eloquent models — `StudentProfile` exposes an appended `finalAverage` accessor (`round((wb+sq)/2, 2)`, null when either accuracy is 0, mirroring `ProgressService::finalAverage`) |
+| Models | 14 Eloquent models — `StudentProfile` exposes an appended `finalAverage` accessor (`round((wb+sq)/2, 2)`, null until both skills have a started signal — `accuracy > 0` OR a progress row, BF26 — mirroring `ProgressService::finalAverage`) |
 | Validation | Inline `$request->validate()` in controllers |
 | Auth | Middleware-based (`role:teacher` / `role:student`), no Policy files |
 | Notifications | Laravel Mail queued (`Mail::to()->queue()`) — `QUEUE_CONNECTION=sync` on Vercel Hobby (inline), `database` locally |

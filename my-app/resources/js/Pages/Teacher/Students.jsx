@@ -249,7 +249,7 @@ export default function Students({ data, sections, filters, existingStudentIds }
                                 onChange={handleSection}
                                 className="w-full appearance-none bg-surface-container-lowest border-2 border-outline/20 rounded-xl pl-4 pr-10 py-3 lg:py-4 text-white font-bold focus:outline-none focus:border-accent cursor-pointer transition-all text-sm lg:text-base"
                             >
-                                <option value="">All Sections</option>
+                                <option value="">All Grade &amp; Sections</option>
                                 {sections.map((sectionName) => (
                                     <option
                                         key={sectionName}

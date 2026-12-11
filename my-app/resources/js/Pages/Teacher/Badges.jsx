@@ -212,7 +212,7 @@ export default function Badges({
                                 onChange={handleSection}
                                 className="appearance-none bg-surface-container-lowest border-2 border-outline/20 rounded-xl pl-3 sm:pl-4 pr-8 sm:pr-10 py-2 text-white font-black focus:outline-none focus:border-accent cursor-pointer text-xs sm:text-sm flex-1 xs:flex-none"
                             >
-                                <option value="">All Sections</option>
+                                <option value="">All Grade &amp; Sections</option>
                                 {sections.map((s) => (
                                     <option key={s} value={s}>
                                         {s}
@@ -270,7 +270,7 @@ export default function Badges({
                                         </div>
                                     </div>
                                     <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3 md:gap-4 flex-wrap text-[11px] sm:text-xs md:text-sm">
-                                        <span className="text-on-surface-variant font-semibold whitespace-normal break-words [overflow-wrap:anywhere] leading-tight">Section: <span className="text-on-surface">{student.section || "—"}</span></span>
+                                        <span className="text-on-surface-variant font-semibold whitespace-normal break-words [overflow-wrap:anywhere] leading-tight">Grade &amp; Section: <span className="text-on-surface">{student.section || "—"}</span></span>
                                         <span className="text-on-surface-variant font-semibold whitespace-normal break-words [overflow-wrap:anywhere] leading-tight">Last Earned: <span className="text-on-surface-variant">{formatRelativeTime(student.last_earned_at)}</span></span>
                                     </div>
                                 </div>

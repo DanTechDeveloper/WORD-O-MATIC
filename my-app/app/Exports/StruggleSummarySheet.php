@@ -23,7 +23,7 @@ class StruggleSummarySheet implements FromCollection, WithColumnWidths, WithHead
         return [
             'Student Name',
             'Student ID',
-            'Section',
+            'Grade & Section',
             'Hardest Module (Word Blast)',
             'Hardest Word (Word Blast)',
         ];

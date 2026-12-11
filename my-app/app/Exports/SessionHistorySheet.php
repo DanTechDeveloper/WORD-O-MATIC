@@ -26,7 +26,7 @@ class SessionHistorySheet implements FromCollection, WithColumnWidths, WithHeadi
         return [
             'Student Name',
             'Student ID',
-            'Section',
+            'Grade & Section',
             'Date/Time Played',
             'Mode',
             'Level',

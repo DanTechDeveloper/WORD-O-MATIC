@@ -32,7 +32,11 @@ export default function DeadlineBanner({ message, deadline: deadlineProp }) {
     }
 
     if (info.phase === "approaching") {
-        const timeLeft = info.hoursLeft < 24 ? `${info.hoursLeft} hour${info.hoursLeft !== 1 ? "s" : ""}` : `${info.daysLeft} day${info.daysLeft !== 1 ? "s" : ""}`;
+        // ponytail: ceil means <60s shows as "1 minute" (not "1 hour"); no live ticker, so no fake seconds.
+        const timeLeft =
+            info.minutesLeft < 60 ? `${info.minutesLeft} minute${info.minutesLeft !== 1 ? "s" : ""}`
+            : info.hoursLeft < 24 ? `${info.hoursLeft} hour${info.hoursLeft !== 1 ? "s" : ""}`
+            : `${info.daysLeft} day${info.daysLeft !== 1 ? "s" : ""}`;
         return (
             <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500 rounded-xl flex items-start gap-3">
                 <span className="material-symbols-outlined text-amber-600" style={{ fontVariationSettings: "'FILL' 1" }}>

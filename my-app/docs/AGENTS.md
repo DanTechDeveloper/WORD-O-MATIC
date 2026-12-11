@@ -1,6 +1,6 @@
 # Word-O-Matic
 
-> Version 2.0 — Developer Guide
+> Version 2.1 — Developer Guide
 
 ## Design Context
 
@@ -46,7 +46,7 @@ No lint. CI (`.github/workflows/ci.yml`) now runs **PHP + JS + Caddy smoke + MyS
 
 | Role | Prefix | Middleware | Login |
 |---|---|---|---|
-| Guest (public) | `/privacy`, `/terms`, `/sitemap.xml` | none — `routes/web.php:18` guest group | — |
+| Guest (public) | `/`, `/teacher/login`, `/teacher/register`, `/teacher/forgot-password`, `/teacher/reset-password/{token}`, `/privacy`, `/terms`, `/sitemap.xml`, `/testing/microphone` | none — `routes/web.php:11` guest group | — |
 | Teacher | `/teacher` | `role:teacher` | email + password |
 | Student | `/student` | `role:student` + `CheckStudentOnboarding` | name + 4-digit PIN |
 
@@ -64,6 +64,8 @@ into `UserController`) when the student has a custom avatar.
 
 Multi-teacher ownership: `students/word_modules/paragraph_modules/settings` carry `teacher_id` (per-teacher uniques on module level and setting key). Teacher controllers/queries must scope to the logged-in teacher (e.g. `ownedStudentOrFail()`, teacher-filtered `searchResults`); `game_sessions` has no `teacher_id`.
 
+Teacher emails are unique (`unique:users,email`, lowercased by register and `updateSender()`); the DB unique index `2026_12_07_220433_add_unique_index_to_users_email.php` exists but is **NOT run** — precheck duplicate emails before `migrate` (duplicates fail the migration).
+
 ## Onboarding
 
 ```
@@ -76,6 +78,7 @@ Tutorial uses dedicated modules (`is_tutorial=true`, `level=0`):
 Tutorial plays skip GameSession, mastery, points, leaderboard, and gameplay badges.
 Tutorial Complete badge awarded when both modes are done via `BadgeService::awardOnboardingBadge('tutorial-complete')`;
 dismissing it shows a congrats `AvatarSpeechBubble` on the Dashboard (gated by the `tutorial-complete` flash badge).
+Skipping is allowed via `POST /student/tutorial/skip` (sets `tutorial_skipped_at`; refused once `tutorial_completed_at` is set) and awards no Tutorial Complete badge.
 Guided by AvatarSpeechBubble on Dashboard + guide overlay on first gameplay. The guide's TAP TO CONTINUE must be finished
 before play unlocks — enforced as `!isTutorial || guideDone` at every entry point (Dashboard `blockTarget`, LevelsPage
 `LevelCard disabled`, gameplay `handleMicrophoneClick` early-return). During tutorial gameplay, a cheer-only `AvatarSpeechBubble`
@@ -171,6 +174,7 @@ while content or title is empty and renders server validation errors in-modal
 
 ## Conventions
 
+- **Badge red dot** — `utils/badgeUnseen.js` (sessionStorage `wordomaticBadgeUnseen`) marks on badge-modal dismiss (`Dashboard.jsx` gated to `tutorialComplete && !tutorialSkipped`; `GameResults.jsx`) and clears on `/student/badges` mount; `BottomNav` renders it. Skipped tutorial / practice rounds award no badge, so no dot. Locked by `tests/Unit/badgeUnseen.test.js`.
 - **`finalAverage` risk dots are a client-side view mirror.** `Students.jsx` and `Dashboard.jsx` render each accuracy column (Word Blast / Story Quest / Final Average) with a colored dot via `computeRisk(acc)` → `<60 high / <80 moderate / else low / 0|null na`, mapped through `riskStyles`. The 60/80 thresholds mirror `ProgressService::classify` — do not edit them independently (logical SOT stays in ProgressService).
 - No comments unless explaining _why_.
 - Extend before creating new.
@@ -209,6 +213,12 @@ HandleInertiaRequests::share() ← session flash + auth
 ```
 
 Global data shared via `HandleInertiaRequests`: `auth.user`, `flash` (success, error, new_badges, sent, failed, reported_at), `teacher` flags (incl. `attention_threshold` = `ReportService::NEEDS_ATTENTION_ATTEMPTS`).
+
+## Connectivity (client)
+
+- `resources/js/utils/connection.js` is the SOT (`isReachable`/`reason`/`probe`): `navigator.onLine` alone is not connectivity (captive portal / dead uplink reads online); `probe()` hits `GET /up` and rejects redirects / cross-origin responses.
+- `OfflineGuard` is the only modal; both reconnect triggers (`online` event and RETRY) go through `confirmRestored()`. On the 5 live-stats teacher pages a server-only outage deliberately shows **no** modal — the red dot is the whole signal.
+- Students never poll. `hooks/Teacher/useLiveStats.js` is the only opt-in background fetch (10s, watermark-gated, 5 teacher pages).
 
 ## Gameplay Resume (client-side) — See `docs/resume-and-timer.md`
 - Do not re-add a private timer to `GameplayHeader`; use the `timeLeft` prop from `useWordBlastEngine` / `useStoryQuestEngine` (shared core `useGameplayCore`).

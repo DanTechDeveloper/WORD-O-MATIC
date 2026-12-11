@@ -67,11 +67,13 @@ describe("live polling — the contract", () => {
         expect(hook).toContain("if (!isReachable()) {");
     });
 
-    test("changed:false touches no state — an idle tick renders nothing", () => {
+    test("changed:false is an idle success; unexpected shape is a failure", () => {
         // `=== false`, NOT falsy: an unexpected 200 shape must not read as
         // "unchanged" or the poll freezes forever behind a green "Live" dot.
-        expect(hook).toContain("if (json.changed === false) return;");
-        expect(hook).toContain("if (json.changed !== true || !json.watermark) {");
+        // Shape is validated before claiming Live.
+        expect(hook).toContain("if (json.changed === false) {");
+        expect(hook).toContain("json.changed !== true || !json.watermark");
+        expect(hook).toContain('throw new Error("unexpected live-stats shape")');
     });
 
     test("one dropped packet does not turn the dot red; two do", () => {
@@ -393,6 +395,75 @@ describe("useLiveStats behaviour", () => {
         expect(result.current.status).toBe("offline");
     });
 
+    test("a reachable store at mount is NOT live until the first poll confirms it", async () => {
+        // mount tick is in flight but has not resolved yet
+        fetchMock.mockReturnValue(new Promise(() => {}));
+        const { result } = renderHook(() => useLiveStats());
+
+        expect(result.current.status).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    test("mount poll success confirms live (changed:true)", async () => {
+        fetchMock.mockResolvedValue(ok({ changed: true, watermark: "w1", totalStudents: 5 }));
+        const { result } = renderHook(() => useLiveStats());
+
+        await waitFor(() => expect(result.current.status).toBe("live"));
+        expect(result.current.data?.totalStudents).toBe(5);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    test("mount poll success confirms live (changed:false) without touching data", async () => {
+        fetchMock.mockResolvedValue(ok({ changed: false, watermark: "w1" }));
+        const { result } = renderHook(() => useLiveStats());
+
+        await waitFor(() => expect(result.current.status).toBe("live"));
+        expect(result.current.data).toBeNull();
+    });
+
+    test("mount poll failure (one) does not claim live or offline", async () => {
+        fetchMock.mockRejectedValue(new Error("offline"));
+        const { result } = renderHook(() => useLiveStats());
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        // one failure: not confirmed live, but not red yet
+        expect(result.current.status).toBeNull();
+    });
+
+    test("mount poll failure (two consecutive) becomes offline", async () => {
+        fetchMock.mockRejectedValue(new Error("offline"));
+        const { result } = renderHook(() => useLiveStats());
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        expect(result.current.status).toBeNull();
+
+        vi.useFakeTimers();
+        await act(async () => {
+            vi.advanceTimersByTime(10000);
+            document.dispatchEvent(new Event("visibilitychange"));
+            await Promise.resolve();
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(result.current.status).toBe("offline");
+    });
+
+    test("mount poll unexpected shape is treated as failure (not live)", async () => {
+        fetchMock.mockResolvedValue(ok({ nope: true }));
+        const { result } = renderHook(() => useLiveStats());
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        expect(result.current.status).toBeNull();
+
+        vi.useFakeTimers();
+        await act(async () => {
+            vi.advanceTimersByTime(10000);
+            document.dispatchEvent(new Event("visibilitychange"));
+            await Promise.resolve();
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(result.current.status).toBe("offline");
+    });
+
     // The two lies this fixes, both reported off a real classroom laptop.
     test("a boot with no internet starts RED, not on a default 'live'", async () => {
         // The store initialises from interfaceDown(), so on a machine with no
@@ -512,14 +583,26 @@ describe("useLiveStats behaviour", () => {
         expect(result.current.status).toBe("live");
     });
 
+    test("one failure after confirmed live keeps live (does not turn red)", async () => {
+        fetchMock
+            .mockResolvedValueOnce(ok({ changed: false, watermark: "w1" }))
+            .mockRejectedValueOnce(new Error("offline"));
+        const { result } = renderHook(() => useLiveStats());
+        await waitFor(() => expect(result.current.status).toBe("live"));
+
+        await tick(); // 1st failure after live
+        expect(result.current.status).toBe("live");
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     test("one failure does not turn the dot red, and the next tick backs off", async () => {
         fetchMock.mockRejectedValue(new Error("offline"));
         const { result } = renderHook(() => useLiveStats());
 
-        await tick();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        // mount tick = 1st failure
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
         // MAX_FAILURES is 2 — a single dropped packet must not turn the dot red.
-        expect(result.current.status).toBe("live");
+        expect(result.current.status).not.toBe("offline");
 
         // Immediately after, the backoff timestamp blocks the next attempt.
         await tick();
@@ -561,7 +644,7 @@ describe("useLiveStats behaviour", () => {
 
         const { result } = renderHook(() => useLiveStats());
 
-        await tick();
+        // mount tick consumes the first response
         await waitFor(() => expect(result.current.data?.totalStudents).toBe(7));
 
         await tick();
@@ -618,8 +701,17 @@ describe("useLiveStats behaviour", () => {
         );
 
         const { result } = renderHook(() => useLiveStats());
-        act(() => document.dispatchEvent(new Event("visibilitychange")));
+        // mount tick fires the first in-flight poll
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        // resolve mount tick so it doesn't interfere
+        await act(async () => { resolveFetch(ok({ changed: false, watermark: "w0" })); });
+
+        // now the controlled in-flight poll
+        fetchMock.mockImplementation(
+            () => new Promise((resolve) => { resolveFetch = resolve; }),
+        );
+        act(() => document.dispatchEvent(new Event("visibilitychange")));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
         const finish = inertiaRouter.on.mock.calls.find(([event]) => event === "finish")?.[1];
         act(() => finish());
@@ -634,7 +726,7 @@ describe("useLiveStats behaviour", () => {
 
         fetchMock.mockResolvedValue(ok({ changed: true, watermark: "fresh", totalStudents: 3 }));
         await tick();
-        expect(fetchMock.mock.calls[1][0]).toBe("/teacher/live-stats?");
+        expect(fetchMock.mock.calls[2][0]).toBe("/teacher/live-stats?");
         await waitFor(() => expect(result.current.data?.totalStudents).toBe(3));
     });
 
@@ -644,7 +736,8 @@ describe("useLiveStats behaviour", () => {
         );
 
         const { result } = renderHook(() => useLiveStats());
-        await tick();
+        // first poll is the mount tick (confirmed poll)
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
         expect(fetchMock.mock.calls[0][0]).toBe("/teacher/live-stats?");
 
         await tick();
@@ -681,8 +774,8 @@ describe("useLiveStats behaviour", () => {
         );
 
         const { result, unmount } = renderHook(() => useLiveStats());
-        await tick();
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        // mount tick is the in-flight request
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
         unmount();
         release();

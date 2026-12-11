@@ -104,7 +104,7 @@ export default function Leaderboards({ leaderboard: serverLeaderboard, totalStud
                         onChange={handleSection}
                         className="appearance-none bg-surface-container-lowest border-2 border-outline/20 rounded-xl pl-4 pr-10 py-3 text-white font-bold focus:outline-none focus:border-accent cursor-pointer text-sm"
                     >
-                        <option value="">All Sections</option>
+                        <option value="">All Grade &amp; Sections</option>
                         {sections.map((s) => (
                             <option key={s} value={s}>
                                 {s}
@@ -189,7 +189,7 @@ export default function Leaderboards({ leaderboard: serverLeaderboard, totalStud
                                                 {s.name}
                                             </p>
                                             <p className="text-xs sm:text-sm text-on-surface-variant font-semibold whitespace-normal break-words leading-tight">
-                                                {s.section || "No Section"} •
+                                                {s.section || "No Grade & Section"} •
                                                 ID: {s.studentID}
                                             </p>
                                         </div>

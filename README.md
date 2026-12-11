@@ -43,7 +43,7 @@ Speaking-focused storytelling activity<br>
 |:------|:-----------|
 | **Backend** | PHP 8.3, Laravel 13 (session-based auth via `UserController`) · `dunglas/frankenphp:1-php8.4` on Vercel Container |
 | **Frontend** | React 18, Inertia.js v2, Tailwind CSS v3 · Vite 8 · `Caddy` `immutable` for `/build/*` + `/Sound Effects/*` |
-| **Speech Recognition** | Deepgram streaming ASR (nova-3) via `useDeepgramRecognition.js` · `DEEPGRAM_REGION=au` (`api.au.deepgram.com`) |
+| **Speech Recognition** | Deepgram streaming ASR (nova-3) via `useDeepgramRecognition.js` · repo default `DEEPGRAM_REGION=global` (`config/services.php:40`); prod Vercel env sets `au` (`api.au.deepgram.com`) |
 | **Database** | MySQL 8.4 **Aiven `sfo`** (`mysql-683a80a:12299`, `ssl-mode=REQUIRED`, `ca.pem`) — `51734` prod, SQLite `:memory:` (Testing) · Indexes `students(status,section)` `06b648f` |
 | **Cache/Session/Queue** | `CACHE_STORE=array` + `SESSION_DRIVER=cookie` (0 DB queries, YAGNI for 100 rows, was `database` `5b38537`) · `QUEUE_CONNECTION=sync` (no worker on Vercel Hobby) |
 | **Charts** | Recharts (BarChart on Web) · Native Excel Charts (Pie Chart & Bar Chart on Excel export) |
@@ -213,7 +213,7 @@ The application contains **14 Eloquent models**, including:
 
 | Role | Prefix | Includes |
 |:-----|:-------|:---------|
-| **Guest** | `/`, `/teacher/login`, `/privacy`, `/terms`, `/sitemap.xml` | Landing, login, legal, sitemap (public, no role gate — `routes/web.php:18`) |
+| **Guest** | `/`, `/teacher/login`, `/teacher/register`, `/teacher/forgot-password`, `/teacher/reset-password/{token}`, `/privacy`, `/terms`, `/sitemap.xml`, `/testing/microphone` | Landing, login/register/reset, legal, sitemap, mic test page (public, no role gate — `routes/web.php:11`) |
 | **Teacher** | `/teacher/*` | Dashboard · Student Management · Leaderboards · Badges · Reports + `GET /teacher/reports/thank-you` (`Thanks.jsx` after `POST /teacher/reports/send-emails`) · Module Management |
 | **Student** | `/student/*` | Onboarding · Dashboard · Gameplay · Leaderboards · Badges · Progress Tracking |
 
@@ -242,7 +242,7 @@ Two correctness guarantees are enforced as committed PHPUnit tests (`php artisan
 - **Streak integrity** — streak-based badges source `GameSession::max('streak')`, which never includes tutorial plays (tutorial rounds skip `GameSession::logSession` entirely), so tutorial-contaminated streaks are structurally impossible.
 - **Module access gating** — direct URL access to a locked module (`/student/gameplayReadMode/{level}`, `/student/gameplaySpeakMode/{level}`) is blocked by a `LevelService::isModuleAccessible()` check in `StudentController`; a locked module redirects back to the level-select page with a flash error banner. Locked by `StudentController::gameplayReadMode`, `StudentController::gameplaySpeakMode`, `LevelService::isModuleAccessible`.
 - **Atomic bulk roster creation** — a bulk student paste is created only if every row validates (same normalization rules as single-add; case/whitespace-insensitive intra-batch duplicate IDs rejected) and one bad row rejects the whole batch — no partial rosters. Locked by `AddStudentBulkTest` (22 cases: exact-50 boundary, dup handling, invalid gender/email, non-array input safety).
-- **Deadline data freeze** — once the report deadline passes, gameplay is blocked server-side: `finishRound()` logs the `GameSession` but skips all `ProgressService` updates, so teacher reports cannot drift after the deadline — post-deadline plays write zero progress/mastery rows, so `LevelService` level status can never advance after the deadline. PLAY AGAIN is disabled and completed level cards are non-clickable, with an amber banner on `LevelsPage.jsx`. Post-deadline sessions are permanently flagged `is_deadline_hit=true` — excluded from streak/accuracy badge metrics and shown with the non-scoring "TIME'S UP!" results view ("You played", no badges) even if the teacher later clears the deadline. The teacher-facing deadline banner is a single source of truth in `DashboardLayout.jsx` (page-aware message: deadline-specific copy on Reports, gameplay-locked copy elsewhere). No deadline set → gameplay fully open. Locked by `GameplayTest::test_round_logs_session_but_skips_progress_when_deadline_passed`, `GameplayTest::test_round_saves_progress_when_no_deadline_is_set`, `GameplayTest::test_deadline_hit_session_stays_excluded_after_deadline_cleared`.
+- **Deadline practice mode** — once the report deadline passes, rounds stay open but become practice: `finishRound()`'s `isPractice` branch advances only the level-unlock status row (`ProgressService::recordWordPracticeUnlock` / `recordParagraphPracticeUnlock`) so level N+1 still opens, and writes **no** `GameSession`, no scores/mastery, no badges or points (`StudentController::finishRound`). The round returns a transient `GameResults` (`isPractice=true`, `session.id=0`) with a "Practice time!" banner, a "Practice — not saved" score tile, and the normal Again / Next Level / Home row — the best score from real rounds stays displayed. Legacy `is_deadline_hit=true` sessions (old freeze model) stay excluded from streak/accuracy badge metrics and render the "TIME'S UP!" view. The teacher-facing deadline banner is a single source of truth in `DashboardLayout.jsx` (page-aware message: deadline-specific copy on Reports, gameplay-locked copy elsewhere). No deadline set → gameplay fully open. Locked by `GameplayTest::test_round_skips_scores_but_unlocks_next_level_when_deadline_passed`, `test_paragraph_practice_round_unlocks_next_level_without_scores`, `test_partial_practice_round_does_not_unlock_next_level`, and `test_round_saves_progress_when_no_deadline_is_set`.
 
 See `my-app/docs/CAVEATS.md` for the full tradeoff ledger (Bug fixes BF1–BF44).
 
@@ -370,8 +370,8 @@ resources/
 - In-round **pause & resume** (header button → 3-2-1 countdown on resume, socket kept warm, exit needs confirmation; pause/resume never writes progress)
 - Silence-aware coach hints — 5s of no speech shows "NO SPEAKING!" guidance instead of a "NICE TRY!" correction
 - Background music + action-aware tap sounds (soft blip vs. loud commit SFX, mic-safe during gameplay)
-- Replayable completed levels (practice with best-score safety; disabled after report deadline)
-- Adaptive results screen with score-band headline and deadline/max-level/normal button rows; confetti on ≥80% accuracy
+- Replayable completed levels (practice with best-score safety; after the report deadline rounds become non-scoring practice)
+- Adaptive results screen with score-band headline, practice/deadline banners, and max-level/normal button rows
 
 </td>
 </tr>

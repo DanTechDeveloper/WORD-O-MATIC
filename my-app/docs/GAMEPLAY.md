@@ -1,6 +1,6 @@
 # Gameplay
 
-> Version 1.8
+> Version 1.9
 
 ## Word Blast (Read Mode)
 
@@ -33,7 +33,7 @@
 
 - No speed mechanics.
 - Modules sequential (level N must complete to unlock N+1).
-- Game sessions logged to `game_sessions` (append-only).
+- Game sessions logged to `game_sessions` (append-only, scored rounds only — practice rounds write none).
 - Progress overwritten on new best score only.
 - Mastery toggles per word — mastered words can still appear in retries (spaced repetition).
 - Completed modules are replayable for practice (results "Again" + level card "PLAY AGAIN"); retries never lower best scores or award extra points.
@@ -142,19 +142,17 @@ Mode-aware `isActive` gate in the two gameplay pages:
 
 Route: `/student/results/{id}`. Shows a scorecard, headline, call-to-action row, and badges. The id is not addressable history — a stale id (anything but the student's newest session) redirects to the newest round's results; foreign sessions redirect to the dashboard ("Access denied"). Tutorial results render once per onboarding, on the completing finish — any earlier tutorial finish redirects to the dashboard instead, and direct visits to a non-completing tutorial session bounce to the dashboard while onboarding is incomplete (post-onboarding replays still render).
 
-**Scorecard** — two tiles: Score ("Score" label, or **"You played"** when the round was deadline-hit) and Words (item count). On a deadline-hit round a "Points not counted — deadline passed" note and an amber DeadlineBanner are shown; NextBadge is hidden.
+**Scorecard** — two tiles: **Best** (`bestScore/totalItems`, from real non-deadline sessions) and **Score** (`Score`, or **Practice** with a "Practice — not saved" note on a practice round, or **You played** with "Points not counted — deadline passed" on a legacy deadline-hit round). Practice rounds show the sky "Practice time!" banner instead of the amber DeadlineBanner; NextBadge is hidden on both.
 
-**Headline** (h1) — fixed `TIME'S UP!` when the round was played after the deadline; `PERFECT!` at 100% accuracy; otherwise a motivational, deterministic pick from four accuracy bands. Low / zero scores never scold (e.g. "YOU GOT THIS!"). Selection is stable per session keyed on `session.id % pool.length` (no math in render, no useMemo).
-
-**Celebration** — confetti overlay fires only when `accuracy >= 80%`.
+**Headline** (h1) — fixed `TIME'S UP!` only on legacy deadline-hit sessions; `PERFECT!` at 100% accuracy; otherwise a motivational, deterministic pick from four accuracy bands. Low / zero scores never scold (e.g. "YOU GOT THIS!"). Selection is stable per session keyed on `session.id % pool.length` (no math in render, no useMemo).
 
 **Call-to-action row** depends on state:
 
 | State | Buttons |
 |---|---|
-| Game closed (`isDeadlineClosed`) | Home |
-| Max level reached | Again · Home |
-| Normal | Again · Next Level · Home |
+| Legacy deadline-hit round, or results opened after the teacher's deadline | Home |
+| Max level reached | Levels · Again · Home |
+| Normal or practice round | Again · Next Level (or Levels) · Home |
 
 **Again** is an Inertia `<Link>` (SPA navigation, not a page reload) so the BGM and
 click sound survive the transition; a fresh round mounts because the resume session

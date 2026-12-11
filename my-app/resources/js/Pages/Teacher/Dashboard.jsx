@@ -360,7 +360,7 @@ export default function Dashboard({
                                 value={selectedHealthSection}
                                 onChange={(e) => setSelectedHealthSection(e.target.value)}
                             >
-                                <option value="">All Sections</option>
+                                <option value="">All Grade &amp; Sections</option>
                                 {statusSections.map((section) => (
                                     <option key={section} value={section}>{section}</option>
                                 ))}
@@ -629,7 +629,7 @@ export default function Dashboard({
                                 value={selectedSection}
                                 onChange={(e) => setSelectedSection(e.target.value)}
                             >
-                                <option value="">All Sections</option>
+                                <option value="">All Grade &amp; Sections</option>
                                 {sectionListForFilter.map((section) => (
                                     <option key={section} value={section}>{section}</option>
                                 ))}
@@ -715,7 +715,7 @@ export default function Dashboard({
                                                              ? `${s.points?.toLocaleString() ?? 0}`
                                                              : `${s[activeMetricObj.valueKey] ?? 0}%`}
                                                      </p>
-                                                      <p className="text-on-surface-variant font-semibold">Section: {s.section || 'N/A'}</p>
+                                                      <p className="text-on-surface-variant font-semibold">Grade &amp; Section: {s.section || 'N/A'}</p>
                                                       <p className="text-purple-400 font-semibold">Word Blast: {s.wordBlastAcc ?? 0}%</p>
                                                       <p className="text-cyan-400 font-semibold">Story Quest: {s.storyQuestAcc ?? 0}%</p>
                                                       <p className="text-amber-400 font-semibold">Final Avg: {s.finalAverage != null ? `${s.finalAverage}%` : 'N/A'}</p>

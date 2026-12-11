@@ -1135,7 +1135,7 @@ class ReportTest extends TestCase
         $this->assertEquals([
             'Student Name',
             'Student ID',
-            'Section',
+            'Grade & Section',
             'Hardest Module (Word Blast)',
             'Hardest Word (Word Blast)',
         ], $sheet->headings());
@@ -1181,7 +1181,7 @@ class ReportTest extends TestCase
         $this->assertEquals([
             'Student Name',
             'Student ID',
-            'Section',
+            'Grade & Section',
             'Date/Time Played',
             'Mode',
             'Level',

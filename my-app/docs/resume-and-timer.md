@@ -8,12 +8,26 @@ timer — no "Tap to Start" overlay, no 3-2-1 countdown on resume.
 ## Storage contract (client, tab-scoped)
 - Key: `wordomaticResume:${moduleId}` in `sessionStorage`
   (read/write/clear via `resources/js/utils/resumeStorage.js`)
-- Value: `{ moduleId, currentWordIndex, wordsSmashed, currentStreak, maxStreak, timeLeft }`
+- Value: `{ moduleId, scope, currentWordIndex, wordsSmashed, currentStreak, maxStreak, timeLeft, savedAt, wordOrder? }`
   plus Story Quest only: `verdicts` (per-word correct/wrong map) + `sentenceScores`
   (completed-sentence scores) — written by `useStoryQuestEngine` over the same key.
+- `scope` is `"word"` or `"para"` and is **not in the key**: module ids collide across
+  types, so a record without `scope` (pre-deploy) is accepted by either game; records
+  with a mismatched scope are ignored.
+- `savedAt` is written but not read — the clock pauses while away, and `timeLeft` is
+  clamped 0-60 on read.
 - Tab close → clears automatically (sessionStorage).
 - Cleared on: round complete (`COMPLETED`), time-up/timeout (`GAMEOVER`), or
   explicit restart.
+
+## Durable pending commit (`wordomaticPending:<moduleId>`)
+`useGameplayCore` writes the finish payload **synchronously** before `router.post`
+so an F5 while `finishRound` is slow still has something to replay on the next mount:
+`{ moduleId, scope, saveEndpoint, words_smashed, words_processed, streak, sentence_scores?, client_token?, createdAt }`.
+On mount, `readPendingSession(moduleId, scope)` replays it and clears the key on
+success or on a server validation error (a 500 keeps it for the next try). `saveEndpoint`
+is whitelisted to `/student/saveWordProgress` and `/student/saveParagraphProgress`.
+Tab-only, same as the resume key.
 
 ## Hydration flow
 1. `LevelsPage` scans each unlocked `module.id` for a stored resume session.

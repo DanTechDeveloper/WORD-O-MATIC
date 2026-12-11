@@ -47,7 +47,7 @@ export default function BulkAddStudentModal({
                 gender: "",
                 parent_email: "",
                 parseError:
-                    parts.length !== 3 ? "Expected: Name, ID, Section" : null,
+                    parts.length !== 3 ? "Expected: Name, ID, Grade & Section" : null,
             });
         });
         setRows(next);
@@ -76,7 +76,7 @@ export default function BulkAddStudentModal({
                     ? "This ID is already registered."
                     : null;
             case "section":
-                return row.section.trim() ? null : "Section is required.";
+                return row.section.trim() ? null : "Grade & Section is required.";
             case "pin":
                 return /^\d{4}$/.test(row.pin) ? null : "PIN must be 4 digits.";
             case "parent_email":
@@ -155,7 +155,7 @@ export default function BulkAddStudentModal({
                     <div className="p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
                         <p className="text-xs sm:text-sm text-on-surface-variant font-bold">
                             One student per line, comma-separated:{" "}
-                            <span className="text-accent">Name, ID, Section</span>.
+                            <span className="text-accent">Name, ID, Grade &amp; Section</span>.
                             PINs are auto-generated. Gender &amp; email are
                             optional per row.
                         </p>
@@ -163,7 +163,7 @@ export default function BulkAddStudentModal({
                         <textarea
                             value={rawText}
                             onChange={(e) => setRawText(e.target.value)}
-                            placeholder={"LEO JUPITER, 2023-000001, 6-STEM-B\nMARIA SANTOS, 2023-000002, 6-STEM-B"}
+                            placeholder={"LEO JUPITER, 2023-000001, Grade 3 - A\nMARIA SANTOS, 2023-000002, Grade 3 - A"}
                             className="w-full h-48 bg-surface-container-lowest border-2 border-outline/20 rounded-2xl p-4 text-sm font-mono text-on-surface focus:border-accent focus:outline-none transition-colors placeholder:text-on-surface-variant/40 resize-none"
                         />
 
@@ -278,7 +278,7 @@ export default function BulkAddStudentModal({
                                                         updateRow(row.key, "section", e.target.value)
                                                     }
                                                     className={fieldClass(shownError(rows, row, i, "section"))}
-                                                    placeholder="Section"
+                                                    placeholder="Grade & Section"
                                                 />
                                                 {shownError(rows, row, i, "section") && (
                                                     <p className={errorClass}>

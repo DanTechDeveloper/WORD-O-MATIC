@@ -135,10 +135,10 @@ export default function AddStudentModal({
                             </p>
                         )}
                     </div>
-                    {/* Section Input */}
+                    {/* Grade & Section Input */}
                     <div className="space-y-2">
                         <label className="block text-xs font-black text-on-surface-variant uppercase tracking-widest ml-2">
-                            SECTION
+                            GRADE & SECTION
                         </label>
                         <input
                             required
@@ -146,7 +146,7 @@ export default function AddStudentModal({
                             value={data.section}
                             onChange={(e) => setData("section", e.target.value)}
                             className={inputClass("section")}
-                            placeholder="e.g. 6-STEM-B"
+                            placeholder="e.g. Grade 3 - A"
                         />
                         {shownError("section") && (
                             <p className="text-error text-[10px] font-black mt-1 uppercase ml-2">

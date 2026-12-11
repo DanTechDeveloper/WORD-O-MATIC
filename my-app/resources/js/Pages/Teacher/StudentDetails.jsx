@@ -417,7 +417,7 @@ export default function StudentDetail({ data }) {
                                 Student ID: {student.id}
                             </p>
                             <p className="text-on-surface-variant font-black uppercase text-xs sm:text-sm tracking-widest whitespace-normal break-words [overflow-wrap:anywhere] leading-tight">
-                                Section: {student.section}
+                                Grade &amp; Section: {student.section}
                             </p>
                         </div>
                     </div>

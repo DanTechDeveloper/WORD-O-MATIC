@@ -57,7 +57,7 @@ describe("bulk add student modal parser", () => {
         openModal();
         paste("BAD LINE");
 
-        expect(screen.getByText("Expected: Name, ID, Section")).toBeTruthy();
+        expect(screen.getByText("Expected: Name, ID, Grade & Section")).toBeTruthy();
         expect(screen.getByText(/need attention/)).toBeTruthy();
         expect(screen.getByText(/Deploy 0 Student/).disabled).toBe(true);
     });
