@@ -149,72 +149,89 @@ def make_4b():
 # --- 4c Word Module Editing ---
 def make_4c():
     fig, ax = new()
-    CX, LX, RX = 60, 26, 94
-    a_start(ax, CX, 73.5)
-    a_wire(ax, [(CX, 72.1), (CX, 67.8)])
+    CX, LX, RX = 60, 21, 101
+    a_start(ax, CX, 74.0)
+    a_wire(ax, [(CX, 72.6), (CX, 71.0)])
 
-    a_box(ax, CX, 64.2, 'Open Word Modules', w=44, h=7.0)
-    a_wire(ax, [(CX, 60.7), (CX, 56.5)])
+    a_box(ax, CX, 67.5, 'Open Word Modules', w=44, h=7.0)
+    a_wire(ax, [(CX, 64.0), (CX, 62.6)])
 
-    a_diamond(ax, CX, 52.3, 'Deadline passed or\nhas_progress?', w=38, h=8.4, fs=12.2)
-    a_wire(ax, [(79, 52.3), (RX, 52.3), (RX, 44.5)], label='Yes', lx=86.5, ly=54.1)
-    a_box(ax, RX, 40.5, 'Module Locked\n(readOnly; Save hidden)', w=34, h=7.8, fs=10)
-    a_wire(ax, [(RX, 36.6), (RX, 5.5), (62.2, 5.5)])
+    a_diamond(ax, CX, 58.5, 'Report deadline\npassed?', w=38, h=8.2, fs=12.6)
+    a_wire(ax, [(79, 58.5), (RX, 58.5), (RX, 51.7)], label='Yes', lx=90, ly=60.4)
+    a_box(ax, RX, 48.0, 'Module Grid Locked\n(Add / Edit disabled)', w=34, h=7.4, fs=11.8)
+    a_wire(ax, [(118, 48.0), (119, 48.0), (119, 5.0), (62.0, 5.0)], arrow=False)
 
-    a_wire(ax, [(CX, 48.1), (CX, 43.2)], label='No', lx=63.8, ly=45.6)
-    a_box(ax, CX, 39.6, 'Select Level (1–10) & Fill 10 Words', w=46, h=7.0, fs=10)
-    a_wire(ax, [(CX, 36.1), (CX, 31.8)])
+    a_wire(ax, [(CX, 54.4), (CX, 52.0)], label='No', lx=64.0, ly=53.2)
+    a_box(ax, CX, 48.0, 'Select Existing or\nNext Level', w=44, h=8.0, fs=12.4)
+    a_wire(ax, [(CX, 44.0), (CX, 42.6)])
 
-    a_diamond(ax, CX, 27.6, 'Valid (no blanks / dups)?', w=38, h=8.4, fs=12.4)
-    a_wire(ax, [(41, 27.6), (LX, 27.6), (LX, 21.8)], label='No', lx=33, ly=29.4)
-    a_wire(ax, [(79, 27.6), (88, 27.6), (88, 21.8)], label='Yes', lx=83.5, ly=29.4)
+    a_diamond(ax, CX, 38.5, 'Has student mastery\nor progress?', w=42, h=8.2, fs=12.2)
+    a_wire(ax, [(81, 38.5), (RX, 38.5), (RX, 31.7)], label='Yes', lx=91, ly=40.4)
+    a_box(ax, RX, 28.0, 'Open Editor (read-only)\n(Save hidden)', w=34, h=7.4, fs=11.8)
+    a_wire(ax, [(118, 28.0), (119, 28.0), (119, 5.0), (62.0, 5.0)], arrow=False)
 
-    a_box(ax, LX, 18.0, 'Show Validation Error', w=34, h=7.4, fs=10)
-    a_wire(ax, [(LX - 17, 18.0), (4.5, 18.0), (4.5, 39.6), (CX - 23, 39.6)],
-           label='fix', lx=11.0, ly=39.6 + 1.8)
+    a_wire(ax, [(CX, 34.4), (CX, 31.5)], label='No', lx=64.0, ly=33.2)
+    a_box(ax, CX, 28.0, 'Fill 10 Words', w=40, h=7.0, fs=13.2)
+    a_wire(ax, [(CX, 24.5), (CX, 23.0)])
 
-    a_box(ax, 88, 18.0, 'saveWithWords()\n(reuse rows by position)', w=36, h=7.6, fs=10)
-    a_wire(ax, [(88, 14.2), (88, 10.5), (CX + 21, 10.5)])
+    a_diamond(ax, CX, 18.8, 'Valid: 10 unique, <= 20 chars,\nno cross-level reuse?',
+              w=44, h=8.4, fs=11.6)
+    a_wire(ax, [(38, 18.8), (LX, 18.8), (LX, 13.0)], label='No', lx=31, ly=20.5)
+    a_box(ax, LX, 9.5, 'Show Validation\nError', w=32, h=7.0, fs=11.2)
+    a_wire(ax, [(5, 9.5), (3, 9.5), (3, 28.0), (40, 28.0)],
+           label='fix', lx=11, ly=29.4, fs=11.6)
 
-    a_box(ax, CX, 10.5, 'Word Module Updated', w=42, h=6.8, fs=10)
-    a_wire(ax, [(CX, 7.1), (CX, 6.2)], arrow=False)
-    a_end(ax, CX, 4.2)
+    a_wire(ax, [(82, 18.8), (RX, 18.8), (RX, 13.5)], label='Yes', lx=91, ly=20.5)
+    a_box(ax, RX, 10.0, 'saveWithWords()\n(reuse rows by position)', w=34, h=7.0, fs=10.2)
+    a_wire(ax, [(RX, 6.5), (RX, 9.0), (82, 9.0)])
+
+    a_box(ax, CX, 9.0, 'Word Module Updated', w=44, h=7.0, fs=12.8)
+    a_wire(ax, [(CX, 5.5), (CX, 5.0)])
+    a_end(ax, CX, 3.0)
     save(fig, 'wordomatic-act-word-module.png')
 
 
 # --- 4d Paragraph Module Editing ---
 def make_4d():
     fig, ax = new()
-    CX, LX, RX = 60, 26, 94
-    a_start(ax, CX, 73.5)
-    a_wire(ax, [(CX, 72.1), (CX, 67.8)])
+    CX, LX, RX = 60, 21, 101
+    a_start(ax, CX, 74.0)
+    a_wire(ax, [(CX, 72.6), (CX, 71.0)])
 
-    a_box(ax, CX, 64.2, 'Open Paragraph Modules', w=44, h=7.0)
-    a_wire(ax, [(CX, 60.7), (CX, 56.5)])
+    a_box(ax, CX, 67.5, 'Open Paragraph Modules', w=44, h=7.0)
+    a_wire(ax, [(CX, 64.0), (CX, 62.6)])
 
-    a_diamond(ax, CX, 52.3, 'Deadline passed or\nhas_progress?', w=38, h=8.4, fs=12.2)
-    a_wire(ax, [(79, 52.3), (RX, 52.3), (RX, 44.5)], label='Yes', lx=86.5, ly=54.1)
-    a_box(ax, RX, 40.5, 'Module Locked\n(readOnly; Save hidden)', w=34, h=7.8, fs=10)
-    a_wire(ax, [(RX, 36.6), (RX, 5.5), (62.2, 5.5)])
+    a_diamond(ax, CX, 58.5, 'Report deadline\npassed?', w=38, h=8.2, fs=12.6)
+    a_wire(ax, [(79, 58.5), (RX, 58.5), (RX, 51.7)], label='Yes', lx=90, ly=60.4)
+    a_box(ax, RX, 48.0, 'Module Grid Locked\n(Add / Edit disabled)', w=34, h=7.4, fs=11.8)
+    a_wire(ax, [(118, 48.0), (119, 48.0), (119, 5.0), (62.0, 5.0)], arrow=False)
 
-    a_wire(ax, [(CX, 48.1), (CX, 43.2)], label='No', lx=63.8, ly=45.6)
-    a_box(ax, CX, 39.6, 'Select Level (1–10) & Enter Content', w=46, h=7.0, fs=10)
-    a_wire(ax, [(CX, 36.1), (CX, 31.8)])
+    a_wire(ax, [(CX, 54.4), (CX, 52.0)], label='No', lx=64.0, ly=53.2)
+    a_box(ax, CX, 48.0, 'Select Existing or\nNext Level', w=44, h=8.0, fs=12.4)
+    a_wire(ax, [(CX, 44.0), (CX, 42.6)])
 
-    a_diamond(ax, CX, 27.6, 'Empty or level 0?', w=36, h=8.4, fs=12.6)
-    a_wire(ax, [(42, 27.6), (LX, 27.6), (LX, 21.8)], label='Yes', lx=33, ly=29.4)
-    a_wire(ax, [(78, 27.6), (88, 27.6), (88, 21.8)], label='No', lx=83, ly=29.4)
+    a_diamond(ax, CX, 38.5, 'Has student mastery\nor progress?', w=42, h=8.2, fs=12.2)
+    a_wire(ax, [(81, 38.5), (RX, 38.5), (RX, 31.7)], label='Yes', lx=91, ly=40.4)
+    a_box(ax, RX, 28.0, 'Open Editor (read-only)\n(Save hidden)', w=34, h=7.4, fs=11.8)
+    a_wire(ax, [(118, 28.0), (119, 28.0), (119, 5.0), (62.0, 5.0)], arrow=False)
 
-    a_box(ax, LX, 18.0, 'Reject with Validation Error', w=34, h=7.4, fs=10)
-    a_wire(ax, [(LX - 17, 18.0), (4.5, 18.0), (4.5, 39.6), (CX - 23, 39.6)],
-           label='fix', lx=11.0, ly=39.6 + 1.8)
+    a_wire(ax, [(CX, 34.4), (CX, 31.5)], label='No', lx=64.0, ly=33.2)
+    a_box(ax, CX, 28.0, 'Enter Paragraph Content', w=42, h=7.0, fs=12.4)
+    a_wire(ax, [(CX, 24.5), (CX, 23.0)])
 
-    a_box(ax, 88, 18.0, 'saveWithContent()\n(reuse rows by position)', w=36, h=7.6, fs=10)
-    a_wire(ax, [(88, 14.2), (88, 10.5), (CX + 22, 10.5)])
+    a_diamond(ax, CX, 18.8, 'Empty content or\nlevel 0?', w=38, h=8.2, fs=12.2)
+    a_wire(ax, [(41, 18.8), (LX, 18.8), (LX, 13.0)], label='Yes', lx=32, ly=20.5)
+    a_box(ax, LX, 9.5, 'Reject with\nValidation Error', w=32, h=7.0, fs=11.2)
+    a_wire(ax, [(5, 9.5), (3, 9.5), (3, 28.0), (39, 28.0)],
+           label='fix', lx=11, ly=29.4, fs=11.6)
 
-    a_box(ax, CX, 10.5, 'Levels Rebuilt (sentence_stats)', w=44, h=6.8, fs=10)
-    a_wire(ax, [(CX, 7.1), (CX, 6.2)], arrow=False)
-    a_end(ax, CX, 4.2)
+    a_wire(ax, [(79, 18.8), (RX, 18.8), (RX, 13.5)], label='No', lx=90, ly=20.5)
+    a_box(ax, RX, 10.0, 'saveWithContent()\n(reuse words by position)', w=34, h=7.0, fs=9.6)
+    a_wire(ax, [(RX, 6.5), (RX, 9.0), (82, 9.0)])
+
+    a_box(ax, CX, 9.0, 'Paragraph Module Updated\n(sentence stats rebuilt)', w=44, h=7.0, fs=11.8)
+    a_wire(ax, [(CX, 5.5), (CX, 5.0)])
+    a_end(ax, CX, 3.0)
     save(fig, 'wordomatic-act-paragraph-module.png')
 
 

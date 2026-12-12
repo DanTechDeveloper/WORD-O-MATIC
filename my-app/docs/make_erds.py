@@ -372,7 +372,7 @@ draw(
     show_types=False,
     row_h=2.2,
     font_col=11.2,
-    note='Conceptual domain map — dashed line shows M:N badge awards via student_badges. See Figures 21b–21d for FK-level ERDs.',
+    note='Unified ERD (domain map) — dashed line shows M:N badge awards via student_badges; teacher_id scopes modules and settings.',
 )
 
 # Figure 6b — User and Gamification (NO username; WITH teacher_id, parent_email, tutorial_*, report_sent_at)

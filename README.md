@@ -46,7 +46,7 @@ Speaking-focused storytelling activity<br>
 | **Speech Recognition** | Deepgram streaming ASR (nova-3) via `useDeepgramRecognition.js` · repo default `DEEPGRAM_REGION=global` (`config/services.php:40`); prod Vercel env sets `au` (`api.au.deepgram.com`) |
 | **Database** | MySQL 8.4 **Aiven `sfo`** (`mysql-683a80a:12299`, `ssl-mode=REQUIRED`, `ca.pem`) — `51734` prod, SQLite `:memory:` (Testing) · Indexes `students(status,section)` `06b648f` |
 | **Cache/Session/Queue** | `CACHE_STORE=array` + `SESSION_DRIVER=cookie` (0 DB queries, YAGNI for 100 rows, was `database` `5b38537`) · `QUEUE_CONNECTION=sync` (no worker on Vercel Hobby) |
-| **Charts** | Recharts (BarChart on Web) · Native Excel Charts (Pie Chart & Bar Chart on Excel export) |
+| **Charts** | Recharts (BarChart on Web) · styled Excel export (branded header block + styled table headings, no native charts) |
 | **HTTP** | Inertia router/useForm for pages · axios for JSON mastery endpoints |
 | **Icons** | Material Symbols Outlined (filled `1` when active) |
 
@@ -198,6 +198,7 @@ The application contains **14 Eloquent models**, including:
 - Word Blast: `trainingWordsFor()` / `curriculumPercent()` / `trainingGroupsFrom()` / `trainingAttemptsFrom()` / `struggleRowsFrom()` (direct `word_stats`, no dedup)
 - Story Quest: `trainingSentenceGroupsFrom()` / `trainingSentenceAttemptsFrom()` / `sentenceStruggleRowsFrom()` / `sentenceCurriculumPercent()` (sentence-based `sentence_stats` derived via `ParagraphModule::sentencesFromContent`, `failed_attempts=sum(word)`)
 - `NEEDS_ATTENTION_ATTEMPTS = 3` — single-source threshold shared to the teacher UI and used to group parent-email Training Zones (Still Practicing / Needs More Practice)
+- `SCHOOL_NAME = 'Sariaya Conservative Baptist Christian School Inc.'` — the learners' school printed on the parent email header and every Excel sheet's header block (A1); the email footer and export A3 carry `Prepared by <teacher name>`
 - Navigated alongside **`ProgressService::finalAverage()`** / the `StudentProfile::finalAverage` accessor — the derived **Final Average** (`round((wb+sq)/2,2)`, null until both skills started) surfaced across the teacher dashboard, students list, Reports.jsx, StudentDetails, parent email, and Excel export.
 - Powers `ReportController` (reports, send-emails, deadline, export)
 
@@ -284,11 +285,11 @@ Foreign keys use **cascading deletes**. Deleting a user automatically removes st
 
 <br>
 
-Three-tab Excel export available after deadline:
+Three-tab Excel export available after deadline. Every sheet opens with a 3-row header block — A1 school name (`ReportService::SCHOOL_NAME`), A2 the distinct `Grade & Section` values in the file, A3 `Prepared by: <teacher>` — so table headings start at row 4:
 
-- **Struggle Summary** (tab `Struggle Summary`): Per-student roster — Student Name, Student ID, Section, Hardest Module (Word Blast), Hardest Word (Word Blast). One row per student, focused on the single highest-struggle Word Blast module/word for teacher triage.
-- **Session History** (tab `Session History`): One row per played session — Student Name, Student ID, Section, Date/Time Played, Mode (Word Blast/Story Quest), Level, Score, Accuracy (%). Tutorial rows excluded. Sorted newest-first.
-- **Hardest Words - Story Quest** (tab `Hardest Words - Story Quest`): Per-student — Student Name, Hardest Module (Story Quest), Hardest Word (Story Quest), Recorded Attempts. Story Quest words are merged per sentence (duplicate texts collapsed, attempts summed) before ranking.
+- **Struggle Summary** (tab `Struggle Summary`): Per-student roster — Student Name, Student ID, Grade & Section, Hardest Module (Word Blast), Hardest Word (Word Blast). One row per student, focused on the single highest-struggle Word Blast module/word for teacher triage.
+- **Session History** (tab `Session History`): One row per played session — Student Name, Student ID, Grade & Section, Date/Time Played, Mode (Word Blast/Story Quest), Level, Score, Accuracy (%). Tutorial rows excluded. Sorted newest-first.
+- **Hardest Words - Story Quest** (tab `Hardest Words - Story Quest`): Per-student — Student Name, Grade & Section, Hardest Module (Story Quest), Hardest Word (Story Quest), Recorded Attempts. Story Quest words are merged per sentence (duplicate texts collapsed, attempts summed) before ranking.
 
 </details>
 
@@ -345,7 +346,7 @@ resources/
   - Word modules: **paste up to 10 words** at once; all 10 slots required, words are uppercased and capped at 20 chars, no intra-module duplicates, no reuse of a word already used in another level (incl. tutorial), and a progress-reset confirmation when the module has student progress
 - Progress monitoring
 - Performance reports
-- Parent report emails (Gmail SMTP + deadline gating)
+- Parent report emails (Gmail SMTP + deadline gating) — school-branded header with `Grade & Section`, `Prepared by <teacher>` footer
 - Dashboard analytics
   - Class Health Distribution bar chart with category legends → drill-down student table (section-filtered)
   - Top Performing Students chart (switchable: Points / Word Blast / Story Quest)
