@@ -26,12 +26,18 @@
                                         WORD-O-MATIC
                                     </p>
 
+                                    @if (!empty($data['school_name']))
+                                        <p style="color:#94a3b8;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:1px;margin:0 0 10px">
+                                            {{ $data['school_name'] }}
+                                        </p>
+                                    @endif
+
                                     <h1 style="color:#ffffff;font-size:30px;line-height:1.15;font-weight:900;margin:0 0 8px">
                                         {{ $data['name'] }}
                                     </h1>
 
                                     <p style="color:#94a3b8;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin:0">
-                                        {{ $data['section'] }} &bull; Student Progress Report
+                                        Grade &amp; Section: {{ $data['section'] }} &bull; Student Progress Report
                                     </p>
                                 </td>
 
@@ -791,6 +797,12 @@
                                     <p style="color:#334155;font-size:11px;margin:6px 0 0">
                                         As of {{ $data['reported_at'] }}
                                     </p>
+
+                                    @if (!empty($data['teacher_name']))
+                                        <p style="color:#475569;font-size:11px;margin:6px 0 0">
+                                            Prepared by {{ $data['teacher_name'] }}
+                                        </p>
+                                    @endif
 
                                 </td>
                             </tr>

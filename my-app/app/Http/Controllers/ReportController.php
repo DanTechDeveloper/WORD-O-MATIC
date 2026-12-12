@@ -162,6 +162,7 @@ class ReportController extends Controller
                 'reported_at' => $deadlineTs->format('F j, Y \a\t g:i A'),
                 'teacher_email' => $request->user()->email ?? config('mail.from.address'),
                 'teacher_name' => $request->user()->name ?? config('mail.from.name'),
+                'school_name' => ReportService::SCHOOL_NAME,
             ]));
 
             $user->student->update(['report_sent_at' => now()]);
@@ -227,6 +228,9 @@ class ReportController extends Controller
 
         $formattedStudents = $this->reportService->exportStudents($students->all(), $wordCurriculums, $paraCurriculums);
 
-        return Excel::download(new ReportsExport($formattedStudents), 'class-report.xlsx');
+        return Excel::download(new ReportsExport($formattedStudents, [
+            'teacher_name' => $request->user()->name,
+            'school_name' => ReportService::SCHOOL_NAME,
+        ]), 'class-report.xlsx');
     }
 }

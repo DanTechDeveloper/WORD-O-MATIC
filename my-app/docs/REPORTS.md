@@ -81,7 +81,8 @@ The teacher deadline banner is a single source of truth in `DashboardLayout.jsx`
 
 **Email content** (`student-report.blade.php`, v1.7 redesign) is a projection of the **same `curriculumForUser()` data** that powers `StudentDetails` — parity locked by `ReportTest::test_email_payload_matches_student_details_view_data`:
 
-- **Header**: student name, sector, status pill (all five statuses render a colored pill).
+- **Header**: school name (`ReportService::SCHOOL_NAME`), student name, section labelled `Grade & Section: …`, status pill (all five statuses render a colored pill).
+- **Footer**: `Prepared by <teacher_name>` when the sender has a display name.
 - **Performance Overview**: Word Blast / Story Quest accuracy tiles + a full-width amber **Final Average** card (null-safe — hidden/absent when unstarted, `$data['finalAverage'] ?? null`).
 - **Curriculum Progress**: per-mode completion % — Word Blast `wordBlastProg` via `ReportService::curriculumPercent()` (words), Story Quest `storyQuestProg` via `ReportService::sentenceCurriculumPercent()` (sentences, `mastered_sentences/total_sentences`, `calcSentenceProgress` parity) rendered as progress bars + level line.
 - **Latest Achievement**: latest badge card (or empty state).
@@ -103,11 +104,11 @@ The teacher deadline banner is a single source of truth in `DashboardLayout.jsx`
 
 ## Exports
 
-Excel (`.xlsx`) export via `ReportsExport` (`app/Exports/ReportsExport.php`) is available after the report deadline passes. Three sheets, each a different granularity — see `ReportsExport::sheets()`.
+Excel (`.xlsx`) export via `ReportsExport` (`app/Exports/ReportsExport.php`) is available after the report deadline passes. Three sheets, each a different granularity — see `ReportsExport::sheets()`. Every sheet carries a 3-row header block from the `HasReportHeader` trait (`WithCustomStartCell` + `AfterSheet`): **A1** school name, **A2** the distinct `Grade & Section` values present in the file, **A3** `Prepared by: <teacher_name>` — so the table headings and their style start at **row 4**, not row 1. `ReportsExport` receives the meta array (`teacher_name`, `school_name`) from `ReportController::exportReports()`; both header values are empty-safe.
 
 - **Struggle Summary** (tab `Struggle Summary`, `StruggleSummarySheet`): One row per student — Student Name, Student ID, Grade & Section, Hardest Module (Word Blast), Hardest Word (Word Blast). Focused on the single highest-struggle Word Blast module/word for teacher triage. Hardest module/word are derived by `ReportService::hardestModuleFrom()` / `hardestWordFrom()` over `status = 'training'` rows only (a mastered row's counter is frozen at "attempts needed to master", a different metric).
 - **Session History** (tab `Session History`, `SessionHistorySheet`): One row per played session — Student Name, Student ID, Grade & Section, Date/Time Played, Mode (Word Blast/Story Quest), Level, Score, Accuracy (%). Tutorial sessions excluded. Sorted newest-first. **Ignores the report cutoff and the `$students` argument** — it is every `game_sessions` row (known limitation, not covered here).
-- **Hardest Words - Story Quest** (tab `Hardest Words - Story Quest`, `SquHardestWordSheet`): Per student — Student Name, Hardest Module (Story Quest), Hardest Word (Story Quest), Recorded Attempts. Story Quest words are merged per sentence (duplicate texts collapsed, attempts summed) before ranking, so the "hardest word" is the one with the highest summed failed attempts across its sentences.
+- **Hardest Words - Story Quest** (tab `Hardest Words - Story Quest`, `SquHardestWordSheet`): Per student — Student Name, Grade & Section, Hardest Module (Story Quest), Hardest Word (Story Quest), Recorded Attempts. Story Quest words are merged per sentence (duplicate texts collapsed, attempts summed) before ranking, so the "hardest word" is the one with the highest summed failed attempts across its sentences.
 
 Historical note: an earlier (pre-2026-10) export used different tab names (`Class Summary`, `Student Progress Summary`, `Words Needing Practice`) with charts and a per-student verdict column; those were replaced by the current three-sheet shape. The old names survive only in `CAVEATS.md` BF6/BF10/BF25 rows as historical record.
 

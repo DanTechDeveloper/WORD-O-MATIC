@@ -7,18 +7,23 @@ use App\Models\ParagraphModule;
 use App\Models\WordModule;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
+use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class SessionHistorySheet implements FromCollection, WithColumnWidths, WithHeadings, WithStyles
+class SessionHistorySheet implements FromCollection, WithColumnWidths, WithCustomStartCell, WithEvents, WithHeadings, WithStyles
 {
+    use HasReportHeader;
+
     protected array $students;
 
-    public function __construct(array $students)
+    public function __construct(array $students, array $meta = [])
     {
         $this->students = $students;
+        $this->meta = $meta;
     }
 
     public function headings(): array
@@ -82,7 +87,7 @@ class SessionHistorySheet implements FromCollection, WithColumnWidths, WithHeadi
     public function styles(Worksheet $sheet)
     {
         return [
-            1 => [
+            4 => [
                 'font' => ['bold' => true],
                 'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '475569']],
                 'fontColor' => ['rgb' => 'FFFFFF'],

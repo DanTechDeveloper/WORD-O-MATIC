@@ -14,6 +14,9 @@ class ReportService
     // teacher UI via HandleInertiaRequests and used to flag parent-email words.
     public const NEEDS_ATTENTION_ATTEMPTS = 3;
 
+    // Printed on the parent email header and every export sheet's header block.
+    public const SCHOOL_NAME = 'Sariaya Conservative Baptist Christian School Inc.';
+
     // Past-only by design: this feeds curriculum cutoffs, so a deadline that is
     // still in the future must behave like none at all.
     public function cutoff($teacherId = null): ?string

@@ -470,7 +470,9 @@ class ReportTest extends TestCase
         Mail::assertQueued(StudentReportMail::class, function ($mail) {
             return $mail->data['wordAttempts'] === ['CAT' => 3]
                 && $mail->data['paragraphWordAttempts'] === []
-                && $mail->data['finalAverage'] === 88;
+                && $mail->data['finalAverage'] === 88
+                && $mail->data['teacher_name'] === $this->teacher->name
+                && $mail->data['school_name'] === ReportService::SCHOOL_NAME;
         });
         $response->assertSessionHas('sent', 1);
     }
@@ -719,6 +721,27 @@ class ReportTest extends TestCase
 
         // in_progress banner (user-redesigned recommendation copy)
         $this->assertStringContainsString('Progress is underway. Completing both reading and speaking activities will advance the student through the curriculum.', $html);
+    }
+
+    public function test_report_email_renders_school_grade_section_and_teacher(): void
+    {
+        $html = (new StudentReportMail([
+            'name' => 'Test Student',
+            'section' => 'Grade 3 - A',
+            'status' => 'onTrack',
+            'latestBadge' => [],
+            'trainingWords' => [],
+            'paragraphTrainingWords' => [],
+            'reported_at' => 'August 23, 2026 at 9:00 AM',
+            'teacher_name' => 'Teacher Alpha',
+            'school_name' => ReportService::SCHOOL_NAME,
+        ]))->render();
+
+        $html = preg_replace('/\s+/', ' ', $html);
+
+        $this->assertStringContainsString('Sariaya Conservative Baptist Christian School Inc.', $html);
+        $this->assertStringContainsString('Grade &amp; Section: Grade 3 - A', $html);
+        $this->assertStringContainsString('Prepared by Teacher Alpha', $html);
     }
 
     public function test_report_email_renders_story_quest_word_verdicts_and_recovered(): void
@@ -1121,6 +1144,19 @@ class ReportTest extends TestCase
         $this->assertArrayHasKey('Hardest Words - Story Quest', $sheets);
     }
 
+    public function test_export_sheets_receive_school_and_teacher_meta(): void
+    {
+        $meta = [
+            'teacher_name' => 'Teacher Alpha',
+            'school_name' => ReportService::SCHOOL_NAME,
+        ];
+
+        foreach ((new ReportsExport([], $meta))->sheets() as $sheet) {
+            $this->assertSame($meta, (new \ReflectionProperty($sheet, 'meta'))->getValue($sheet));
+            $this->assertSame('A4', $sheet->startCell());
+        }
+    }
+
 
     public function test_struggle_summary_sheet_has_correct_headings(): void
     {
@@ -1152,6 +1188,7 @@ class ReportTest extends TestCase
     {
         $sheet = new SquHardestWordSheet([[
             'name' => 'Test Student',
+            'section' => 'Grade 3 - A',
             'hardestSqModule' => 'Level 2: Pet Pals',
             'hardestSqWord' => 'hedgehog',
             'hardestSqAttempts' => 6,
@@ -1159,6 +1196,7 @@ class ReportTest extends TestCase
 
         $this->assertEquals([
             'Student Name',
+            'Grade & Section',
             'Hardest Module (Story Quest)',
             'Hardest Word (Story Quest)',
             'Recorded Attempts',
@@ -1166,9 +1204,10 @@ class ReportTest extends TestCase
 
         $row = $sheet->collection()->first();
         $this->assertEquals('Test Student', $row[0]);
-        $this->assertEquals('Level 2: Pet Pals', $row[1]);
-        $this->assertEquals('hedgehog', $row[2]);
-        $this->assertEquals(6, $row[3]);
+        $this->assertEquals('Grade 3 - A', $row[1]);
+        $this->assertEquals('Level 2: Pet Pals', $row[2]);
+        $this->assertEquals('hedgehog', $row[3]);
+        $this->assertEquals(6, $row[4]);
     }
 
 
