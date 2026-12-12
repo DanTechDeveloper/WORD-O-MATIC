@@ -1,6 +1,6 @@
 @startuml wordomatic-uc-overview
 !pragma layout smetana
-title Figure 2a. Use Case Diagram — Overview / Actors
+title Figure 2. Use Case Diagram — Overview / Actors
 left to right direction
 skinparam packageStyle rectangle
 

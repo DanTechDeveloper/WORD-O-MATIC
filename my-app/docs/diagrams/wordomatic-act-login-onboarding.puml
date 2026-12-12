@@ -1,5 +1,5 @@
 @startuml wordomatic-act-login-onboarding
-title Figure 5a. Student Login and Onboarding Activity Diagram
+title Figure 4. Student Login and Onboarding Activity Diagram
 start
 repeat
   :Enter Name + 4-digit PIN;

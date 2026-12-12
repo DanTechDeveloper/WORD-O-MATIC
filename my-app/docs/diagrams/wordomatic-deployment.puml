@@ -1,6 +1,6 @@
 @startuml wordomatic-deployment
 !pragma layout smetana
-title Figure 22. Deployment Diagram
+title Figure 16. Deployment Diagram
 skinparam componentStyle rectangle
 
 node "Client Device" {

@@ -1,5 +1,5 @@
 @startuml wordomatic-act-word-module
-title Figure 5c. Word Module Editing Activity Diagram
+title Figure 6. Word Module Editing Activity Diagram
 start
 :Open Word Modules;
 if (Report deadline already passed?) then (yes)

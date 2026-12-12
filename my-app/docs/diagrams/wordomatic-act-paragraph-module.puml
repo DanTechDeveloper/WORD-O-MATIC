@@ -1,5 +1,5 @@
 @startuml wordomatic-act-paragraph-module
-title Figure 5d. Paragraph Module Editing Activity Diagram
+title Figure 7. Paragraph Module Editing Activity Diagram
 start
 :Open Paragraph Modules;
 if (Report deadline already passed?) then (yes)

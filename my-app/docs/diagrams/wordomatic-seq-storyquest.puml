@@ -1,5 +1,5 @@
 @startuml wordomatic-seq-storyquest
-title Figure 12c. Story Quest Round Sequence Diagram
+title Figure 11. Story Quest Round Sequence Diagram
 autonumber
 skinparam defaultFontSize 16
 actor Student

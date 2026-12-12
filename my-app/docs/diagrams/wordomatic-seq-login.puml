@@ -1,5 +1,5 @@
 @startuml wordomatic-seq-login
-title Figure 12a. Student Login Sequence Diagram
+title Figure 9. Student Login Sequence Diagram
 autonumber
 actor Student
 participant "Auth\n(UserController)" as Auth

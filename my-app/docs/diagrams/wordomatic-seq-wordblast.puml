@@ -1,5 +1,5 @@
 @startuml wordomatic-seq-wordblast
-title Figure 12b. Word Blast Round Sequence Diagram
+title Figure 10. Word Blast Round Sequence Diagram
 autonumber
 skinparam defaultFontSize 16
 actor Student

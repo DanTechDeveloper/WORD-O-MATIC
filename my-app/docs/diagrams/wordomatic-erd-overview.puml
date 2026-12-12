@@ -1,6 +1,5 @@
 @startuml wordomatic-erd-overview
 !pragma layout smetana
-title Figure 21a. Entity Relationship Diagram — Overview / Domain Map
 hide circle
 skinparam classAttributeIconSize 0
 
@@ -29,12 +28,60 @@ entity "word_modules" as word_modules {
   level : int
   title : varchar
 }
+entity "words" as words {
+  * id : bigint
+  --
+  word_module_id : bigint
+  word : varchar
+  position : int
+}
+entity "student_word_progress" as swp {
+  * id : bigint
+  --
+  user_id : bigint
+  word_module_id : bigint
+  status : varchar
+  words_smashed : int
+  accuracy : decimal
+}
+entity "student_word_mastery" as swm {
+  * id : bigint
+  --
+  user_id : bigint
+  word_id : bigint
+  status : enum
+  failed_attempts : int
+}
 entity "paragraph_modules" as paragraph_modules {
   * id : bigint
   --
   teacher_id : bigint
   level : int
   title : varchar
+}
+entity "paragraph_words" as paragraph_words {
+  * id : bigint
+  --
+  paragraph_module_id : bigint
+  word : varchar
+  position : int
+}
+entity "student_paragraph_progress" as spp {
+  * id : bigint
+  --
+  user_id : bigint
+  paragraph_module_id : bigint
+  status : varchar
+  words_smashed : int
+  accuracy : decimal
+}
+entity "student_paragraph_mastery" as spm {
+  * id : bigint
+  --
+  user_id : bigint
+  paragraph_word_id : bigint
+  status : enum
+  failed_attempts : int
 }
 entity "settings" as settings {
   * id : bigint
@@ -50,11 +97,46 @@ entity "badges" as badges {
   metric : varchar
   mode : varchar
 }
+entity "student_badges" as student_badges {
+  * id : bigint
+  --
+  user_id : bigint
+  badge_id : bigint
+  unlocked_session_id : bigint
+  status : enum
+  progress : decimal
+  earned_at : stamp
+}
+entity "game_sessions" as game_sessions {
+  * id : bigint
+  --
+  user_id : bigint
+  module_id : bigint
+  module_type : varchar
+  score : int
+  accuracy : decimal
+  streak : int
+  sentence_scores : json
+  is_deadline_hit : bool
+}
 
 users ||--o| students : user_id
 users |o--o{ students : teacher_id
 users |o--o{ word_modules : teacher_id
 users |o--o{ paragraph_modules : teacher_id
 users |o--o{ settings : teacher_id
-users }o..o{ badges : awarded via student_badges (logical)
+users ||--o{ swp : user_id
+users ||--o{ swm : user_id
+word_modules ||--o{ words : word_module_id
+word_modules ||--o{ swp : word_module_id
+words ||--o{ swm : word_id
+users ||--o{ spp : user_id
+users ||--o{ spm : user_id
+paragraph_modules ||--o{ paragraph_words : paragraph_module_id
+paragraph_modules ||--o{ spp : paragraph_module_id
+paragraph_words ||--o{ spm : paragraph_word_id
+users ||--o{ student_badges : user_id
+badges ||--o{ student_badges : badge_id
+users ||--o{ game_sessions : user_id
+student_badges }o..o| game_sessions : unlocked_session_id (logical)
 @enduml

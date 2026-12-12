@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Badges;
+use App\Models\ParagraphModule;
 use App\Models\User;
 use App\Models\WordModule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,6 +35,11 @@ class TeacherRegistrationTest extends TestCase
         $this->assertSame('teacher', $user->role);
         $this->assertSame('one@example.com', $user->email);
         $this->assertSame(10, WordModule::where('teacher_id', $user->id)->where('is_tutorial', false)->count());
+        $this->assertSame(17, Badges::count());
+        $this->assertSame(6, Badges::where('mode', 'shared')->count());
+        $this->assertSame(1, WordModule::where('is_tutorial', true)->whereNull('teacher_id')->count());
+        $this->assertSame(1, ParagraphModule::where('is_tutorial', true)->whereNull('teacher_id')->count());
+        $this->assertSame(5, WordModule::where('is_tutorial', true)->first()->words()->count());
     }
 
     public function test_registration_requires_email_name_and_valid_password(): void

@@ -1,5 +1,5 @@
 @startuml wordomatic-seq-module-management
-title Figure 12d. Module Management Sequence Diagram
+title Figure 12. Module Management Sequence Diagram
 autonumber
 skinparam defaultFontSize 16
 actor Teacher

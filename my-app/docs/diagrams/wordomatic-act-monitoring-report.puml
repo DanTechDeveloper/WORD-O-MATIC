@@ -1,5 +1,5 @@
 @startuml wordomatic-act-monitoring-report
-title Figure 5e. Teacher Monitoring and Report Activity Diagram
+title Figure 8. Teacher Monitoring and Report Activity Diagram
 start
 :Open Teacher Dashboard;
 :View Class Health / Live Stats\n(10s poll; stops once deadline is closed);

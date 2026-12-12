@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\ParagraphModule;
+use App\Models\ParagraphWord;
+use App\Models\Word;
 use App\Models\WordModule;
 use Illuminate\Database\Seeder;
 
@@ -186,6 +188,41 @@ class CurriculumSeeder extends Seeder
         // sit one letter from potential module targets, hence star->storm and
         // ship->raft above. Keep them apart.
         return ['start', 'next', 'skip', 'play', 'help'];
+    }
+
+    // ponytail: global/shared tutorial (level 0, teacher_id = null) — owned here so both db:seed and teacher registration ensure it exactly once
+    public function seedTutorial(): void
+    {
+        $tutorialContent = self::paragraphsByLevel()[0];
+
+        $tutorialWordModule = WordModule::firstOrCreate(
+            ['level' => 0, 'teacher_id' => null],
+            ['title' => 'Tutorial', 'is_tutorial' => true],
+        );
+        if ($tutorialWordModule->wasRecentlyCreated) {
+            foreach (self::tutorialWords() as $pos => $word) {
+                Word::create([
+                    'word_module_id' => $tutorialWordModule->id,
+                    'word' => $word,
+                    'position' => $pos + 1,
+                ]);
+            }
+        }
+
+        $tutorialParaModule = ParagraphModule::firstOrCreate(
+            ['level' => 0, 'teacher_id' => null],
+            ['title' => 'Tutorial', 'content' => $tutorialContent, 'is_tutorial' => true],
+        );
+        if ($tutorialParaModule->wasRecentlyCreated) {
+            $contentWords = preg_split('/\s+/', trim($tutorialContent), -1, PREG_SPLIT_NO_EMPTY);
+            foreach ($contentWords as $pos => $word) {
+                ParagraphWord::create([
+                    'paragraph_module_id' => $tutorialParaModule->id,
+                    'word' => $word,
+                    'position' => $pos + 1,
+                ]);
+            }
+        }
     }
 
     public function run(): void

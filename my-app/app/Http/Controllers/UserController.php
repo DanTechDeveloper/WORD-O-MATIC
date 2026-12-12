@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\BadgeService;
+use Database\Seeders\BadgesSeeder;
 use Database\Seeders\CurriculumSeeder;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
@@ -100,7 +101,11 @@ class UserController extends Controller
             'role' => 'teacher',
         ]);
 
+        // ponytail: global tutorial (shared level 0) — ensure it exists on fresh envs, same guarantee as badges below
+        (new CurriculumSeeder)->seedTutorial();
         (new CurriculumSeeder)->seedForTeacher($user->id, 'A');
+        // ponytail: badges are a global catalog (no teacher_id) — ensure the fixed list exists so fresh envs render claimable badges without a manual seed
+        (new BadgesSeeder)->run();
 
         Auth::login($user);
         $request->session()->regenerate();

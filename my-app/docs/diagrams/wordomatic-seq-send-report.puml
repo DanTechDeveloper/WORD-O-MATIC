@@ -1,5 +1,5 @@
 @startuml wordomatic-seq-send-report
-title Figure 12f. Send Parent Reports Sequence Diagram
+title Figure 14. Send Parent Reports Sequence Diagram
 autonumber
 skinparam defaultFontSize 16
 actor Teacher

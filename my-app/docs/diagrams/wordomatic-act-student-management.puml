@@ -1,5 +1,5 @@
 @startuml wordomatic-act-student-management
-title Figure 5b. Teacher Student Management Activity Diagram
+title Figure 5. Teacher Student Management Activity Diagram
 start
 :Teacher Login (Email + Password);
 :Open Student Management;

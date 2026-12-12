@@ -83,6 +83,7 @@ The teacher deadline banner is a single source of truth in `DashboardLayout.jsx`
 
 - **Header**: school name (`ReportService::SCHOOL_NAME`), student name, section labelled `Grade & Section: …`, status pill (all five statuses render a colored pill).
 - **Footer**: `Prepared by <teacher_name>` when the sender has a display name.
+- **Blade guard**: the branding keys (`school_name`, `teacher_name`) are optional and echoed through `@if (!empty(...))` — several `ReportTest` email-render cases and `ReportStatusConsistencyTest` render the view from hand-built data arrays that predate them.
 - **Performance Overview**: Word Blast / Story Quest accuracy tiles + a full-width amber **Final Average** card (null-safe — hidden/absent when unstarted, `$data['finalAverage'] ?? null`).
 - **Curriculum Progress**: per-mode completion % — Word Blast `wordBlastProg` via `ReportService::curriculumPercent()` (words), Story Quest `storyQuestProg` via `ReportService::sentenceCurriculumPercent()` (sentences, `mastered_sentences/total_sentences`, `calcSentenceProgress` parity) rendered as progress bars + level line.
 - **Latest Achievement**: latest badge card (or empty state).

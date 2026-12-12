@@ -2,11 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\ParagraphModule;
-use App\Models\ParagraphWord;
 use App\Models\User;
-use App\Models\Word;
-use App\Models\WordModule;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -32,37 +28,7 @@ class DatabaseSeeder extends Seeder
         );
 
         // Tutorial is GLOBAL/shared (teacher_id = null).
-        $tutorialWords = CurriculumSeeder::tutorialWords();
-        $tutorialContent = CurriculumSeeder::paragraphsByLevel()[0];
-
-        $tutorialWordModule = WordModule::firstOrCreate(
-            ['level' => 0, 'teacher_id' => null],
-            ['title' => 'Tutorial', 'is_tutorial' => true],
-        );
-        if ($tutorialWordModule->wasRecentlyCreated) {
-            foreach ($tutorialWords as $pos => $word) {
-                Word::create([
-                    'word_module_id' => $tutorialWordModule->id,
-                    'word' => $word,
-                    'position' => $pos + 1,
-                ]);
-            }
-        }
-
-        $tutorialParaModule = ParagraphModule::firstOrCreate(
-            ['level' => 0, 'teacher_id' => null],
-            ['title' => 'Tutorial', 'content' => $tutorialContent, 'is_tutorial' => true],
-        );
-        if ($tutorialParaModule->wasRecentlyCreated) {
-            $contentWords = preg_split('/\s+/', trim($tutorialContent), -1, PREG_SPLIT_NO_EMPTY);
-            foreach ($contentWords as $pos => $word) {
-                ParagraphWord::create([
-                    'paragraph_module_id' => $tutorialParaModule->id,
-                    'word' => $word,
-                    'position' => $pos + 1,
-                ]);
-            }
-        }
+        (new CurriculumSeeder)->seedTutorial();
 
         $this->call([
             BadgesSeeder::class,

@@ -1,5 +1,5 @@
 @startuml wordomatic-seq-report
-title Figure 12e. Report Export Sequence Diagram
+title Figure 13. Report Export Sequence Diagram
 autonumber
 skinparam defaultFontSize 16
 actor Teacher

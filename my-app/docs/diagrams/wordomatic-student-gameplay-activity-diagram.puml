@@ -1,5 +1,5 @@
 @startuml wordomatic-student-gameplay-activity-diagram
-title Figure 4. Student Gameplay Activity Diagram
+title Figure 3. Student Gameplay Activity Diagram
 start
 :Select Unlocked Level & Mode\n(Word Blast / Story Quest);
 :Probe Connection, Mic Permission\n& 3-2-1 Countdown;
