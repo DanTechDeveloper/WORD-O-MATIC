@@ -50,7 +50,10 @@ function BottomNav({ disableNav }) {
                     military_tech
                 </span>
                 {badgeUnseen && !isActive("/student/badges") && (
-                    <span className="absolute -top-1 -right-1 w-3 h-3 bg-error rounded-full border-2 border-background" aria-hidden="true" />
+                    <span className="absolute top-1.5 -right-1 flex w-3 h-3" aria-hidden="true">
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 animate-ping" />
+                        <span className="relative inline-flex w-3 h-3 rounded-full bg-red-500 border-2 border-background" />
+                    </span>
                 )}
                 <span className="text-xs font-black uppercase tracking-wider">Badges</span>
             </Link>

@@ -1,0 +1,26 @@
+@startuml wordomatic-deployment
+!pragma layout smetana
+title Figure 22. Deployment Diagram
+skinparam componentStyle rectangle
+
+node "Client Device" {
+  component "Browser\n(React 18 + Inertia v2)" as Browser
+  component "Microphone + RNNoise WASM\n+ AudioGate (16 kHz PCM)" as Mic
+}
+
+node "Vercel Container (sin1)" {
+  component "FrankenPHP 1\n(PHP 8.4, num_threads=8)\nLaravel 13 + Inertia" as App
+  component "Caddy\n(immutable /build/*, /Sound Effects/*,\n/rnnoise/*, /pcm-processor.js)" as Caddy
+  component "Vite Build Assets\n(/public/build)" as Assets
+}
+
+cloud "Deepgram ASR\n(api.au.deepgram.com)" as DG
+database "TiDB Cloud MySQL (Singapore)\nManaged Database" as DB
+node "Parent Email\n(Gmail SMTP :587)" as Mail
+
+Browser <--> Caddy : HTTPS (Inertia / Deepgram Token)
+Caddy <--> App : php_server
+Mic --> DG : WebSocket (wss)\nnova-3, en-US
+App --> DB : SSL / TLS\n(isrgrootx1.pem)
+App --> Mail : SMTP / TLS\nMail::queue() (sync)
+@enduml

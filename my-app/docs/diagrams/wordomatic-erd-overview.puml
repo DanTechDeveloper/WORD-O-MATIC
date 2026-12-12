@@ -1,0 +1,60 @@
+@startuml wordomatic-erd-overview
+!pragma layout smetana
+title Figure 21a. Entity Relationship Diagram — Overview / Domain Map
+hide circle
+skinparam classAttributeIconSize 0
+
+entity "users" as users {
+  * id : bigint
+  --
+  name : varchar
+  email : varchar
+  role : enum
+}
+entity "students" as students {
+  * id : bigint
+  --
+  user_id : bigint
+  teacher_id : bigint
+  status : enum
+  read_level : int
+  speak_level : int
+  wordBlastAcc : decimal
+  storyQuestAcc : decimal
+}
+entity "word_modules" as word_modules {
+  * id : bigint
+  --
+  teacher_id : bigint
+  level : int
+  title : varchar
+}
+entity "paragraph_modules" as paragraph_modules {
+  * id : bigint
+  --
+  teacher_id : bigint
+  level : int
+  title : varchar
+}
+entity "settings" as settings {
+  * id : bigint
+  --
+  teacher_id : bigint
+  key : varchar
+  value : text
+}
+entity "badges" as badges {
+  * id : bigint
+  --
+  name : varchar
+  metric : varchar
+  mode : varchar
+}
+
+users ||--o| students : user_id
+users |o--o{ students : teacher_id
+users |o--o{ word_modules : teacher_id
+users |o--o{ paragraph_modules : teacher_id
+users |o--o{ settings : teacher_id
+users }o..o{ badges : awarded via student_badges (logical)
+@enduml

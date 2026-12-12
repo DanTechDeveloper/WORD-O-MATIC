@@ -1,0 +1,22 @@
+@startuml wordomatic-act-paragraph-module
+title Figure 5d. Paragraph Module Editing Activity Diagram
+start
+:Open Paragraph Modules;
+if (Report deadline already passed?) then (yes)
+  :Module Grid Locked\n(Add / Edit disabled);
+  stop
+endif
+:Select Existing or Next Level;
+if (Has student mastery or progress?) then (yes)
+  :Open Editor (read-only)\n(Save hidden);
+  stop
+endif
+:Enter Paragraph Content;
+while (Empty content or level 0?) is (yes)
+  :Reject with Validation Error;
+  :Correct Content;
+endwhile (no)
+:saveWithContent()\n(reuse words by position);
+:Paragraph Module Updated\n(sentence stats derived on read);
+stop
+@enduml

@@ -1,0 +1,18 @@
+@startuml wordomatic-seq-send-report
+title Figure 12f. Send Parent Reports Sequence Diagram
+autonumber
+skinparam defaultFontSize 16
+actor Teacher
+participant "Report\nController" as RC
+database Database
+participant "Mailer\n(Gmail SMTP)" as Mail
+
+Teacher -> RC : POST /teacher/reports/send-emails
+RC -> RC : Require deadline past\n& sender email
+RC -> Database : Load selected students
+RC -> RC : Require parent_email on\nevery selected student
+RC -> Mail : Mail::to(parent)->queue()\n(sync)
+Mail --> RC : queued (sync)
+RC -> Database : Update students.\nreport_sent_at
+RC --> Teacher : Redirect\n/teacher/reports/thank-you
+@enduml

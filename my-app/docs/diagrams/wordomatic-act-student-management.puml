@@ -1,0 +1,16 @@
+@startuml wordomatic-act-student-management
+title Figure 5b. Teacher Student Management Activity Diagram
+start
+:Teacher Login (Email + Password);
+:Open Student Management;
+switch (Action?)
+case (Add / Bulk Add)
+  :Single / Bulk Add\n(persistStudent);
+case (Edit)
+  :Edit / Reset PIN\n(updateStudent);
+case (Delete)
+  :Delete Student\n(cascade delete);
+endswitch
+:Student List & Dashboard Updated;
+stop
+@enduml

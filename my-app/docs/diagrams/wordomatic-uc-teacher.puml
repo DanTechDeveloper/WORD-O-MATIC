@@ -1,0 +1,24 @@
+@startuml wordomatic-uc-teacher
+!pragma layout smetana
+title Figure 2c. Use Case Diagram — Teacher
+left to right direction
+skinparam packageStyle rectangle
+
+actor Teacher
+
+rectangle "Word-O-Matic" {
+  usecase "Register, Log In (Email +\nPassword) & Reset Password" as UC1
+  usecase "Add / Bulk-Add / Edit / Delete\nStudents & Reset PIN" as UC2
+  usecase "Edit Word & Paragraph Modules\n(Locked if Played)" as UC3
+  usecase "View Dashboard, Live Stats,\nLeaderboards & Badges" as UC4
+  usecase "Set Deadline, Export Excel\n& Email Parent Reports" as UC5
+  usecase "Manage Settings\n(Sender Email & Password)" as UC6
+}
+
+Teacher --> UC1
+Teacher --> UC2
+Teacher --> UC3
+Teacher --> UC4
+Teacher --> UC5
+Teacher --> UC6
+@enduml

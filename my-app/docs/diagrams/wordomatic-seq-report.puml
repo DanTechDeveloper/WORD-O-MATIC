@@ -1,0 +1,21 @@
+@startuml wordomatic-seq-report
+title Figure 12e. Report Export Sequence Diagram
+autonumber
+skinparam defaultFontSize 16
+actor Teacher
+participant "Report\nController" as RC
+participant "Word / Paragraph\nModule" as WM
+participant "ReportService" as RS
+participant "ReportsExport" as RE
+database Database
+
+Teacher -> RC : GET /teacher/\nreports/export
+RC -> RC : Require deadline set\nand already past
+RC -> WM : curriculumForUsers\n(cutoff)
+WM -> Database : SELECT curriculum\n+ mastery
+Database --> WM : rows
+RC -> RS : exportStudents\n(students, curriculums)
+RS --> RC : formattedStudents
+RC -> RE : new ReportsExport\n(formattedStudents)
+RC --> Teacher : Excel::download()\n-> class-report.xlsx
+@enduml

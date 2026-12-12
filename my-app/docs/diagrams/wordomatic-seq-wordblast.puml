@@ -1,0 +1,22 @@
+@startuml wordomatic-seq-wordblast
+title Figure 12b. Word Blast Round Sequence Diagram
+autonumber
+skinparam defaultFontSize 16
+actor Student
+participant "Gameplay\n(React + Audio)" as Game
+participant "Deepgram ASR" as DG
+participant "Student\nController" as SC
+database Database
+
+Student -> Game : Tap mic ->\nprobeConnection()
+Game -> SC : GET /student/\ndeepgram-token
+SC --> Game : Grant token\n(cached 3500s)
+Game -> DG : Open stream\n(wss, nova-3, en-US)
+DG --> Game : Transcript events
+Game -> Game : Exact match\n(isWordMatch)
+Game -> SC : POST /student/\nupdateWordMastery
+SC -> Database : Upsert student_word_mastery\n-> 204
+Game -> SC : POST /student/\nsaveWordProgress
+SC -> Database : Log game_sessions,\nprogress & badges
+SC --> Student : Redirect\n/student/results/{id}
+@enduml

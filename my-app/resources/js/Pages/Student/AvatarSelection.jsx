@@ -41,7 +41,7 @@ export default function AvatarSelection() {
                 {isUpdating && (
                     <div className="absolute inset-0 z-50 bg-background/90 flex items-center justify-center">
                         <div className="flex flex-col items-center gap-4">
-                            <span className="material-symbols-outlined text-6xl text-accent animate-spin motion-reduce:animate-none">
+                            <span className="material-symbols-outlined text-6xl text-accent animate-spin">
                                 sync
                             </span>
                             <p className="text-on-surface-variant font-bold uppercase tracking-widest">

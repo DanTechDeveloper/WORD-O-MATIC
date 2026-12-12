@@ -1,0 +1,19 @@
+@startuml wordomatic-seq-module-management
+title Figure 12d. Module Management Sequence Diagram
+autonumber
+skinparam defaultFontSize 16
+actor Teacher
+participant "Teacher\nController" as TC
+participant "Module Model\n(Word / Paragraph)" as MM
+database Database
+
+Teacher -> TC : PUT /teacher/\n{word|paragraph}Modules
+TC -> TC : Reject if report deadline\nalready passed
+TC -> TC : Validate level, title &\n10 words / content
+TC -> TC : Block changed content\nif mastery exists\n(force is server-only)
+TC -> MM : saveWithWords() /\nsaveWithContent()
+MM -> Database : Upsert module; reuse/update\nwords by position
+Database --> MM : done
+MM --> TC : saved
+TC --> Teacher : Redirect back\n(module list updated)
+@enduml

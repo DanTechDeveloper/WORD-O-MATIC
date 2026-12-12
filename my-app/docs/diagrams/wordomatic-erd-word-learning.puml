@@ -1,0 +1,56 @@
+@startuml wordomatic-erd-word-learning
+!pragma layout smetana
+title Figure 21c. Entity Relationship Diagram — Word Learning
+hide circle
+skinparam classAttributeIconSize 0
+
+entity "users" as users {
+  * id : bigint
+  --
+  student_id : varchar
+  name : varchar
+  email : varchar
+  password : varchar
+  pin : varchar
+  role : enum
+}
+entity "word_modules" as word_modules {
+  * id : bigint
+  --
+  teacher_id : bigint
+  level : int
+  title : varchar
+  is_tutorial : bool
+}
+entity "words" as words {
+  * id : bigint
+  --
+  word_module_id : bigint
+  word : varchar
+  position : int
+}
+entity "student_word_progress" as swp {
+  * id : bigint
+  --
+  user_id : bigint
+  word_module_id : bigint
+  status : varchar
+  words_smashed : int
+  accuracy : decimal
+}
+entity "student_word_mastery" as swm {
+  * id : bigint
+  --
+  user_id : bigint
+  word_id : bigint
+  status : enum
+  failed_attempts : int
+}
+
+users |o--o{ word_modules : teacher_id
+users ||--o{ swp : user_id
+users ||--o{ swm : user_id
+word_modules ||--o{ swp : word_module_id
+word_modules ||--o{ words : word_module_id
+words ||--o{ swm : word_id
+@enduml

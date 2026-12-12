@@ -1,0 +1,27 @@
+@startuml wordomatic-student-gameplay-activity-diagram
+title Figure 4. Student Gameplay Activity Diagram
+start
+:Select Unlocked Level & Mode\n(Word Blast / Story Quest);
+:Probe Connection, Mic Permission\n& 3-2-1 Countdown;
+repeat
+  :Speak (60s round; Pausable)\nRNNoise + AudioGate -> Deepgram ASR (nova-3);
+  if (Exact match\n(isWordMatch)?) then (yes)
+    :POST mastered (not tutorial)\n(sticky; Recovered if failed >= 3);
+  else (no / 5s silence)
+    :POST training (not tutorial)\n(+failed_attempts; Needs Attention if >= 3);
+  endif
+repeat while (Round finished /\ntime up?) is (no)
+->yes;
+if (Tutorial?) then (yes)
+  :Save Tutorial Progress\n(session log skipped after deadline);
+  :Return to Dashboard / Tutorial\n(tutorial badge if completed);
+else (no)
+  if (Past deadline?) then (yes)
+    :View Practice Results\n(unlock-only; no score/badges);
+  else (no)
+    :Log GameSession, Best Score,\nPoints & Badges;
+    :View GameResults;
+  endif
+endif
+stop
+@enduml

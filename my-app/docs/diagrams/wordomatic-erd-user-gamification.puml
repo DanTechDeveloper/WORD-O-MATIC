@@ -1,0 +1,76 @@
+@startuml wordomatic-erd-user-gamification
+!pragma layout smetana
+title Figure 21b. Entity Relationship Diagram — User and Gamification
+hide circle
+skinparam classAttributeIconSize 0
+
+entity "users" as users {
+  * id : bigint
+  --
+  student_id : varchar
+  name : varchar
+  email : varchar
+  password : varchar
+  pin : varchar
+  role : enum
+}
+entity "students" as students {
+  * id : bigint
+  --
+  user_id : bigint
+  teacher_id : bigint
+  avatar : varchar
+  points : int
+  status : enum
+  read_level : int
+  speak_level : int
+  read_progress : int
+  speak_progress : int
+  wordBlastAcc : decimal
+  storyQuestAcc : decimal
+  section : varchar
+  gender : varchar
+  parent_email : varchar
+  report_sent_at : stamp
+  tutorial_completed_at : stamp
+  tutorial_skipped_at : stamp
+}
+entity "badges" as badges {
+  * id : bigint
+  --
+  name : varchar
+  slug : varchar
+  metric : varchar
+  mode : varchar
+  threshold_score : decimal
+}
+entity "student_badges" as student_badges {
+  * id : bigint
+  --
+  user_id : bigint
+  badge_id : bigint
+  unlocked_session_id : bigint
+  status : enum
+  progress : decimal
+  earned_at : stamp
+}
+entity "game_sessions" as game_sessions {
+  * id : bigint
+  --
+  user_id : bigint
+  module_id : bigint
+  module_type : varchar
+  score : int
+  accuracy : decimal
+  streak : int
+  sentence_scores : json
+  is_deadline_hit : bool
+}
+
+users ||--o| students : user_id
+users |o--o{ students : teacher_id
+users ||--o{ student_badges : user_id
+users ||--o{ game_sessions : user_id
+badges ||--o{ student_badges : badge_id
+student_badges }o..o| game_sessions : unlocked_session_id (logical)
+@enduml

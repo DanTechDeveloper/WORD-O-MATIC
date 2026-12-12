@@ -1,0 +1,21 @@
+@startuml wordomatic-seq-storyquest
+title Figure 12c. Story Quest Round Sequence Diagram
+autonumber
+skinparam defaultFontSize 16
+actor Student
+participant "Gameplay\n(React + Audio)" as Game
+participant "Deepgram ASR" as DG
+participant "Student\nController" as SC
+database Database
+
+Student -> Game : Read paragraph\n(one continuous pass)
+Game -> SC : GET /student/\ndeepgram-token
+SC --> Game : Grant token\n(cached 3500s)
+Game -> DG : Open stream\n(wss, nova-3, en-US)
+DG --> Game : Cumulative transcript
+Game -> Game : Sentence-aware isWordMatch\n+ 5s watchdog
+Game -> SC : POST /student/\nupdateParagraphMastery\n-> 204
+Game -> SC : POST /student/\nsaveParagraphProgress\n(sentence_scores)
+SC -> Database : Log game_sessions,\nprogress & badges
+SC --> Student : Redirect\n/student/results/{id}
+@enduml

@@ -1,0 +1,27 @@
+@startuml wordomatic-uc-overview
+!pragma layout smetana
+title Figure 2a. Use Case Diagram — Overview / Actors
+left to right direction
+skinparam packageStyle rectangle
+
+actor Student
+actor Teacher
+
+rectangle "Word-O-Matic" {
+  usecase "Log In\n(Name + 4-digit PIN)" as UC1
+  usecase "Onboarding & Tutorial\n(Complete / Skip)" as UC2
+  usecase "Play Word Blast &\nStory Quest" as UC3
+  usecase "View Results, Badges\n& Leaderboard" as UC4
+  usecase "Register / Log In\n(Email + Password)" as UC5
+  usecase "Manage Students\n& Modules" as UC6
+  usecase "View Dashboard, Live\nStats & Reports" as UC7
+}
+
+Student --> UC1
+Student --> UC2
+Student --> UC3
+Student --> UC4
+Teacher --> UC5
+Teacher --> UC6
+Teacher --> UC7
+@enduml

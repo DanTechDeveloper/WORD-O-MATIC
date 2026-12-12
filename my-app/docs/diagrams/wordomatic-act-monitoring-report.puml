@@ -1,0 +1,23 @@
+@startuml wordomatic-act-monitoring-report
+title Figure 5e. Teacher Monitoring and Report Activity Diagram
+start
+:Open Teacher Dashboard;
+:View Class Health / Live Stats\n(10s poll; stops once deadline is closed);
+switch (Action?)
+case (Inspect)
+  :Student Details / Drill-down;
+case (Report)
+  if (Deadline set and already past?) then (no)
+    :Set / Change Deadline\n(export & send wait for it to pass);
+  else (yes)
+    :Export Excel (.xlsx);
+    if (Sender email set and every selected\nstudent has parent_email?) then (yes)
+      :Send Reports by Email;
+    else (no)
+      :Set Sender Email / Parent Email;
+    endif
+  endif
+endswitch
+:Monitoring & Report State Updated;
+stop
+@enduml

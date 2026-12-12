@@ -1,0 +1,16 @@
+@startuml wordomatic-act-login-onboarding
+title Figure 5a. Student Login and Onboarding Activity Diagram
+start
+repeat
+  :Enter Name + 4-digit PIN;
+repeat while (Valid credentials?) is (no)
+->yes;
+if (Default avatar?) then (yes)
+  :Splash & Select Avatar;
+endif
+:Student Dashboard;
+if (Tutorial completed or skipped?) then (no)
+  :Tutorial / Skip Tutorial;
+endif
+stop
+@enduml

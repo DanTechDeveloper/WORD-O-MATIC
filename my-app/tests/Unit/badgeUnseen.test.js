@@ -68,6 +68,12 @@ describe("badge red dot wiring (source-lock)", () => {
         expect(layout).toContain('badgeUnseen && !isActive("/student/badges") &&');
     });
 
+    it("the unseen dot pulses red with no reduced-motion off switch", () => {
+        expect(layout).toContain("animate-ping");
+        expect(layout).toContain("bg-red-500");
+        expect(layout).not.toContain("motion-reduce:animate-none");
+    });
+
     it("only a non-skipped tutorial completion marks unseen on Dashboard", () => {
         expect(dashboard).toContain(
             "if (tutorialComplete && !tutorialSkipped) markBadgeUnseen();",

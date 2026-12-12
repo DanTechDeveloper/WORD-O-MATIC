@@ -1,0 +1,22 @@
+@startuml wordomatic-act-word-module
+title Figure 5c. Word Module Editing Activity Diagram
+start
+:Open Word Modules;
+if (Report deadline already passed?) then (yes)
+  :Module Grid Locked\n(Add / Edit disabled);
+  stop
+endif
+:Select Existing or Next Level;
+if (Has student mastery or progress?) then (yes)
+  :Open Editor (read-only)\n(Save hidden);
+  stop
+endif
+:Fill 10 Words;
+while (Valid: 10 unique, <= 20 chars,\nno cross-level reuse?) is (no)
+  :Show Validation Error;
+  :Correct Entries;
+endwhile (yes)
+:saveWithWords()\n(reuse rows by position);
+:Word Module Updated;
+stop
+@enduml

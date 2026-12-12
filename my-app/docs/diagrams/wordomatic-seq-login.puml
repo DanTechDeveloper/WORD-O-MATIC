@@ -1,0 +1,18 @@
+@startuml wordomatic-seq-login
+title Figure 12a. Student Login Sequence Diagram
+autonumber
+actor Student
+participant "Auth\n(UserController)" as Auth
+database Database
+participant BadgeService
+
+Student -> Auth : POST / (name, PIN)
+Auth -> Database : Lookup student by name
+Database --> Auth : user + student row
+Auth -> Auth : Hash::check(pin) & Auth::login()
+Auth -> BadgeService : checkAllEligibleBadges()\n(if custom avatar)
+BadgeService -> Database : Read / write student_badges
+Database --> BadgeService : done
+BadgeService --> Auth : unlocked badges
+Auth --> Student : Redirect Dashboard / Splash\n(+ flash)
+@enduml

@@ -1,0 +1,57 @@
+@startuml wordomatic-erd-paragraph-learning
+!pragma layout smetana
+title Figure 21d. Entity Relationship Diagram — Paragraph Learning
+hide circle
+skinparam classAttributeIconSize 0
+
+entity "users" as users {
+  * id : bigint
+  --
+  student_id : varchar
+  name : varchar
+  email : varchar
+  password : varchar
+  pin : varchar
+  role : enum
+}
+entity "paragraph_modules" as paragraph_modules {
+  * id : bigint
+  --
+  teacher_id : bigint
+  level : int
+  title : varchar
+  content : text
+  is_tutorial : bool
+}
+entity "paragraph_words" as paragraph_words {
+  * id : bigint
+  --
+  paragraph_module_id : bigint
+  word : varchar
+  position : int
+}
+entity "student_paragraph_progress" as spp {
+  * id : bigint
+  --
+  user_id : bigint
+  paragraph_module_id : bigint
+  status : varchar
+  words_smashed : int
+  accuracy : decimal
+}
+entity "student_paragraph_mastery" as spm {
+  * id : bigint
+  --
+  user_id : bigint
+  paragraph_word_id : bigint
+  status : enum
+  failed_attempts : int
+}
+
+users |o--o{ paragraph_modules : teacher_id
+users ||--o{ spp : user_id
+users ||--o{ spm : user_id
+paragraph_modules ||--o{ spp : paragraph_module_id
+paragraph_modules ||--o{ paragraph_words : paragraph_module_id
+paragraph_words ||--o{ spm : paragraph_word_id
+@enduml
