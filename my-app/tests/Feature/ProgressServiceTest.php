@@ -189,6 +189,74 @@ class ProgressServiceTest extends TestCase
         $this->assertEquals(1, $this->student->student->read_progress);
     }
 
+    public function test_aggregate_accuracy_and_points_scoped_to_students_teacher(): void
+    {
+        $teacherA = User::factory()->create(['role' => 'teacher', 'name' => 'Teacher A']);
+        $teacherB = User::factory()->create(['role' => 'teacher', 'name' => 'Teacher B']);
+        $this->student->student->update(['teacher_id' => $teacherA->id]);
+
+        $moduleA = WordModule::create(['level' => 1, 'title' => 'A Module', 'teacher_id' => $teacherA->id]);
+        foreach (range(1, 5) as $i) {
+            Word::create(['word_module_id' => $moduleA->id, 'word' => "a{$i}", 'position' => $i]);
+        }
+        $moduleB = WordModule::create(['level' => 1, 'title' => 'B Module', 'teacher_id' => $teacherB->id]);
+        foreach (range(1, 5) as $i) {
+            Word::create(['word_module_id' => $moduleB->id, 'word' => "b{$i}", 'position' => $i]);
+        }
+
+        // Legacy/orphan row on the other teacher's module — must not leak into
+        // this student's aggregate accuracy or points.
+        StudentWordProgress::create([
+            'user_id' => $this->student->id, 'word_module_id' => $moduleB->id,
+            'words_smashed' => 5, 'accuracy' => 50, 'status' => 'completed',
+        ]);
+
+        $this->progressService->updateWordProgress(
+            $this->student->student, $moduleA,
+            wordsSmashed: 4, wordsProcessed: 5, accuracy: 80
+        );
+
+        $this->student->refresh();
+        $this->assertEquals(80, $this->student->student->wordBlastAcc);
+        $this->assertEquals(4, $this->student->student->points);
+        $this->assertEquals(1, $this->student->student->read_progress);
+    }
+
+    public function test_aggregate_excludes_every_teachers_tutorial_rows(): void
+    {
+        $teacherA = User::factory()->create(['role' => 'teacher', 'name' => 'Teacher A']);
+        $teacherB = User::factory()->create(['role' => 'teacher', 'name' => 'Teacher B']);
+        $this->student->student->update(['teacher_id' => $teacherA->id]);
+
+        // Teacher B's tutorial created first — global tutorialId() resolves to it,
+        // so excluding by that single id would leave Teacher A's tutorial row
+        // (accuracy 0, as finishRound writes it) inside the average.
+        $tutB = WordModule::create(['level' => 0, 'title' => 'Tut B', 'is_tutorial' => true, 'teacher_id' => $teacherB->id]);
+        Word::create(['word_module_id' => $tutB->id, 'word' => 'b', 'position' => 1]);
+        $tutA = WordModule::create(['level' => 0, 'title' => 'Tut A', 'is_tutorial' => true, 'teacher_id' => $teacherA->id]);
+        Word::create(['word_module_id' => $tutA->id, 'word' => 'a', 'position' => 1]);
+
+        foreach ([$tutA, $tutB] as $tut) {
+            StudentWordProgress::create([
+                'user_id' => $this->student->id, 'word_module_id' => $tut->id,
+                'words_smashed' => 0, 'accuracy' => 0, 'status' => 'completed',
+            ]);
+        }
+
+        $moduleA = WordModule::create(['level' => 1, 'title' => 'A Module', 'teacher_id' => $teacherA->id]);
+        foreach (range(1, 5) as $i) {
+            Word::create(['word_module_id' => $moduleA->id, 'word' => "a{$i}", 'position' => $i]);
+        }
+
+        $this->progressService->updateWordProgress(
+            $this->student->student, $moduleA,
+            wordsSmashed: 4, wordsProcessed: 5, accuracy: 80
+        );
+
+        $this->student->refresh();
+        $this->assertEquals(80, $this->student->student->wordBlastAcc);
+    }
+
     public function test_null_student_does_nothing(): void
     {
         $this->progressService->updateWordProgress(null, $this->wordModule, 5, 5, 90);

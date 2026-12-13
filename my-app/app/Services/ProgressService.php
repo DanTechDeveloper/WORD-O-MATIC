@@ -109,9 +109,6 @@ class ProgressService
             $accColumn, $levelColumn, $progressColumn, $isTutorial,
         ) {
             StudentProfile::where('id', $student->id)->lockForUpdate()->first();
-            // ponytail: cached tut ids — was 5 SELECTs per finishRound, now 1 per request
-            $tutWordIdLocal = WordModule::tutorialId();
-            $tutParaIdLocal = ParagraphModule::tutorialId();
 
             $wordsProcessed = max(0, $wordsProcessed);
             $wordsSmashed = max(0, min($wordsSmashed, $wordsProcessed));
@@ -144,10 +141,11 @@ class ProgressService
             // is reflected as the starting level (mirrors CurriculumSeeder's
             // level-0 tutorial module). Non-tutorial behavior is unchanged below.
             if (! $isTutorial && $isNewBest) {
-                $tutId = $moduleClass === WordModule::class ? $tutWordIdLocal : $tutParaIdLocal;
-                $avgAccuracy = $progressClass::where('user_id', $student->user_id)
-                    ->when($tutId, fn ($q) => $q->where($moduleKey, '!=', $tutId))
-                    ->avg('accuracy');
+                $avgAccuracy = $this->scopedToTeacher(
+                    $progressClass::where('user_id', $student->user_id),
+                    $moduleClass === WordModule::class ? 'wordModule' : 'paragraphModule',
+                    $student->teacher_id
+                )->avg('accuracy');
 
                 // A tutorial replay as the very first play leaves no non-tutorial
                 // rows to average — keep the stored accuracy instead of crashing
@@ -164,22 +162,23 @@ class ProgressService
             if ($progress->status === 'completed' && $module->level >= $student->{$levelColumn} && (! $isTutorial || $module->is_tutorial)) {
               
                 $nextLevel = min(10, $module->level + 1);
-                // Mirror StudentController::dashboard(): tutorial plays never count
-                // as earned points. Without these exclusions, a post-onboarding
-                // tutorial replay inflates students.points while the dashboard
-                // (which excludes tutorial modules) stays flat — silent drift.
-                $tutWordId = $tutWordIdLocal;
-                $tutParaId = $tutParaIdLocal;
-
+                // Teacher-scoped sums (own-teacher, non-tutorial rows only) so
+                // denorm points/count match the LevelService-based dashboard.
+                // Without this, cross-teacher rows and tutorial replays inflate
+                // students.points while the dashboard stays flat — silent drift.
                 $student->update([
                     $levelColumn => $nextLevel,
-                    $progressColumn => $progressClass::where('user_id', $student->user_id)->where('status', 'completed')->count(),
-                    'points' => StudentWordProgress::where('user_id', $student->user_id)
-                        ->when($tutWordId, fn ($q) => $q->where('word_module_id', '!=', $tutWordId))
-                        ->sum('words_smashed') +
-                        StudentParagraphProgress::where('user_id', $student->user_id)
-                            ->when($tutParaId, fn ($q) => $q->where('paragraph_module_id', '!=', $tutParaId))
-                            ->sum('words_smashed'),
+                    $progressColumn => $this->scopedToTeacher(
+                        $progressClass::where('user_id', $student->user_id)->where('status', 'completed'),
+                        $moduleClass === WordModule::class ? 'wordModule' : 'paragraphModule',
+                        $student->teacher_id
+                    )->count(),
+                    'points' => $this->scopedToTeacher(
+                        StudentWordProgress::where('user_id', $student->user_id), 'wordModule', $student->teacher_id
+                    )->sum('words_smashed') +
+                        $this->scopedToTeacher(
+                            StudentParagraphProgress::where('user_id', $student->user_id), 'paragraphModule', $student->teacher_id
+                        )->sum('words_smashed'),
                 ]);
             } elseif ($isNewBest && ! $module->is_tutorial) {
                 // Same rule for the delta path: an unflagged tutorial replay must
@@ -293,6 +292,20 @@ class ProgressService
         return $best;
     }
 
+    // Restricts a progress query to the student's own teacher's non-tutorial
+    // modules (null-owner fallback for legacy unowned students), mirroring
+    // LevelService/BadgeService scoping. Replaces global tutorialId() exclusion,
+    // which only ever excluded the first tutorial module in the DB.
+    private function scopedToTeacher(mixed $query, string $relation, ?int $teacherId): mixed
+    {
+        return $query->whereHas($relation, function ($m) use ($teacherId) {
+            $m->where('is_tutorial', false);
+            $teacherId
+                ? $m->where('teacher_id', $teacherId)
+                : $m->whereNull('teacher_id');
+        });
+    }
+
     private function recalculateStatus(StudentProfile $student): void
     {
         $fresh = $student->fresh();
@@ -301,19 +314,16 @@ class ProgressService
         // counts (progress row with words_processed > 0); an empty-module play does
         // not. Accuracy > 0 alone also counts, covering direct column sets. This is
         // what fixes the both-zero collision without regressing empty-module plays.
-        $tutWordId = WordModule::tutorialId();
-        $tutParaId = ParagraphModule::tutorialId();
-
         $hasWordProgress = (float) $fresh->wordBlastAcc > 0
-            || StudentWordProgress::where('user_id', $fresh->user_id)
-                ->when($tutWordId, fn ($q) => $q->where('word_module_id', '!=', $tutWordId))
-                ->whereHas('wordModule', fn ($m) => $m->has('words'))
+            || $this->scopedToTeacher(
+                StudentWordProgress::where('user_id', $fresh->user_id), 'wordModule', $fresh->teacher_id
+            )->whereHas('wordModule', fn ($m) => $m->has('words'))
                 ->exists();
 
         $hasParagraphProgress = (float) $fresh->storyQuestAcc > 0
-            || StudentParagraphProgress::where('user_id', $fresh->user_id)
-                ->when($tutParaId, fn ($q) => $q->where('paragraph_module_id', '!=', $tutParaId))
-                    ->whereHas('paragraphModule', fn ($m) => $m->has('words'))
+            || $this->scopedToTeacher(
+                StudentParagraphProgress::where('user_id', $fresh->user_id), 'paragraphModule', $fresh->teacher_id
+            )->whereHas('paragraphModule', fn ($m) => $m->has('words'))
                 ->exists();
 
         $status = self::classify(
