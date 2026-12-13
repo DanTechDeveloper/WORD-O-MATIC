@@ -31,12 +31,13 @@ class StudentDashboardBadgesTest extends TestCase
         return $user;
     }
 
-    private function makeWordModule(int $level, int $words, bool $tutorial = false): WordModule
+    private function makeWordModule(int $level, int $words, bool $tutorial = false, ?int $teacherId = null): WordModule
     {
         $module = WordModule::create([
             'level' => $level,
             'title' => $tutorial ? 'Tutorial' : "Level {$level}",
             'is_tutorial' => $tutorial,
+            'teacher_id' => $teacherId,
         ]);
         foreach (range(1, $words) as $i) {
             Word::create(['word_module_id' => $module->id, 'word' => "w{$level}-{$i}", 'position' => $i]);
@@ -45,13 +46,14 @@ class StudentDashboardBadgesTest extends TestCase
         return $module;
     }
 
-    private function makeParagraphModule(int $level, int $words, bool $tutorial = false): ParagraphModule
+    private function makeParagraphModule(int $level, int $words, bool $tutorial = false, ?int $teacherId = null): ParagraphModule
     {
         $module = ParagraphModule::create([
             'level' => $level,
             'title' => $tutorial ? 'Tutorial' : "P{$level}",
             'content' => implode(' ', range(1, $words)),
             'is_tutorial' => $tutorial,
+            'teacher_id' => $teacherId,
         ]);
         foreach (range(1, $words) as $i) {
             ParagraphWord::create(['paragraph_module_id' => $module->id, 'word' => "p{$level}-{$i}", 'position' => $i]);
@@ -74,6 +76,38 @@ class StudentDashboardBadgesTest extends TestCase
         StudentParagraphProgress::create(['user_id' => $student->id, 'paragraph_module_id' => $tutPara->id, 'words_smashed' => 3, 'status' => 'completed']);
         StudentParagraphProgress::create(['user_id' => $student->id, 'paragraph_module_id' => $paraL1->id, 'words_smashed' => 4, 'status' => 'in_progress']);
 
+        $this->actingAs($student)
+            ->get(route('student.dashboard'))
+            ->assertSuccessful()
+            ->assertInertia(fn ($page) => $page
+                ->component('Student/Dashboard')
+                ->where('totalReadPoints', 8)
+                ->where('earnedReadPoints', 5)
+                ->where('totalSpeakPoints', 5)
+                ->where('earnedSpeakPoints', 4));
+    }
+
+    public function test_dashboard_points_scoped_to_students_teacher_match_levels_page(): void
+    {
+        $teacherA = User::factory()->create(['role' => 'teacher', 'name' => 'Teacher A']);
+        $teacherB = User::factory()->create(['role' => 'teacher', 'name' => 'Teacher B']);
+
+        $student = $this->makeStudent('Scoped Teacher');
+        $student->student->update(['teacher_id' => $teacherA->id, 'tutorial_completed_at' => now()]);
+        $student->load('student');
+
+        $wordA = $this->makeWordModule(1, 8, false, $teacherA->id);
+        $wordB = $this->makeWordModule(1, 8, false, $teacherB->id);
+        $paraA = $this->makeParagraphModule(1, 5, false, $teacherA->id);
+        $paraB = $this->makeParagraphModule(1, 5, false, $teacherB->id);
+
+        StudentWordProgress::create(['user_id' => $student->id, 'word_module_id' => $wordA->id, 'words_smashed' => 5, 'status' => 'in_progress']);
+        StudentWordProgress::create(['user_id' => $student->id, 'word_module_id' => $wordB->id, 'words_smashed' => 8, 'status' => 'completed']);
+        StudentParagraphProgress::create(['user_id' => $student->id, 'paragraph_module_id' => $paraA->id, 'words_smashed' => 4, 'status' => 'in_progress']);
+        StudentParagraphProgress::create(['user_id' => $student->id, 'paragraph_module_id' => $paraB->id, 'words_smashed' => 5, 'status' => 'completed']);
+
+        // Dashboard sums come from LevelService — the same source LevelsPage
+        // renders (locked by LevelServiceTest), so both pages agree by construction.
         $this->actingAs($student)
             ->get(route('student.dashboard'))
             ->assertSuccessful()

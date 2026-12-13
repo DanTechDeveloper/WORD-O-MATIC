@@ -5,14 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Badges;
 use App\Models\GameSession;
 use App\Models\ParagraphModule;
-use App\Models\ParagraphWord;
 use App\Models\StudentParagraphMastery;
 use App\Models\StudentParagraphProgress;
 use App\Models\StudentProfile;
 use App\Models\StudentWordMastery;
 use App\Models\StudentWordProgress;
 use App\Models\User;
-use App\Models\Word;
 use App\Models\WordModule;
 use App\Services\BadgeService;
 use App\Services\LevelService;
@@ -50,25 +48,18 @@ class StudentController extends Controller
     {
         $user = auth()->user();
         [
-            'tutWord' => $tutWord,
-            'tutPara' => $tutPara,
             'wordTutorialDone' => $wordTutorialDone,
             'speakTutorialDone' => $speakTutorialDone,
         ] = $this->tutorialState($user);
 
-        $totalReadPoints = (int) Word::query()
-            ->when($tutWord, fn ($q) => $q->where('word_module_id', '!=', $tutWord->id))
-            ->count();
-        $totalSpeakPoints = (int) ParagraphWord::query()
-            ->when($tutPara, fn ($q) => $q->where('paragraph_module_id', '!=', $tutPara->id))
-            ->count();
-
-        $earnedReadPoints = StudentWordProgress::where('user_id', $user->id)
-            ->when($tutWord, fn ($q) => $q->where('word_module_id', '!=', $tutWord->id))
-            ->sum('words_smashed');
-        $earnedSpeakPoints = StudentParagraphProgress::where('user_id', $user->id)
-            ->when($tutPara, fn ($q) => $q->where('paragraph_module_id', '!=', $tutPara->id))
-            ->sum('words_smashed');
+        // ponytail: totals come from LevelService — the same teacher-scoped,
+        // tutorial-free statuses LevelsPage renders, so the two pages cannot drift.
+        $readStatuses = $this->levelService->getWordModuleStatuses($user->id);
+        $speakStatuses = $this->levelService->getSpeakModuleStatuses($user->id);
+        $totalReadPoints = (int) $readStatuses->sum('total_points');
+        $earnedReadPoints = (int) $readStatuses->sum('words_smashed');
+        $totalSpeakPoints = (int) $speakStatuses->sum('total_points');
+        $earnedSpeakPoints = (int) $speakStatuses->sum('words_smashed');
 
         return Inertia::render('Student/Dashboard', [
             'totalReadPoints' => $totalReadPoints,
